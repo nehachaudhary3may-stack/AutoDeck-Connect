@@ -1,0 +1,6 @@
+{
+  "name": "AutoDeck",
+  "description": "OEM-style Android car infotainment launcher with live MediaSession playback, configurable Android Auto bridge shortcuts, app drawer, and Media3 ExoPlayer boot/wake custom welcome video.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
