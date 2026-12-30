@@ -37,19 +37,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Usb
-import androidx.compose.material.icons.rounded.VideoLibrary
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -117,7 +106,10 @@ fun VideoPlayerScreen(
     onToggleVolumeMute: () -> Unit,
     onFullscreenChanged: (Boolean) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialVideoUri: android.net.Uri? = null,
+    onInitialVideoConsumed: () -> Unit = {},
+    onOpenMediaLibrary: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val controller = remember(context.applicationContext) {
@@ -130,6 +122,13 @@ fun VideoPlayerScreen(
         onDispose {
             onFullscreenChanged(false)
             controller.destroy()
+        }
+    }
+
+    LaunchedEffect(initialVideoUri) {
+        if (initialVideoUri != null) {
+            controller.onSingleVideoSelected(initialVideoUri)
+            onInitialVideoConsumed()
         }
     }
 
@@ -209,6 +208,7 @@ fun VideoPlayerScreen(
         onPlaybackError = { err -> controller.onPlaybackException(err) },
         thumbnailLoader = { uri -> controller.loadThumbnail(uri) },
         durationLoader = { uri -> controller.loadDurationMs(uri) },
+        onOpenMediaLibrary = onOpenMediaLibrary,
         modifier = modifier
     )
 }
@@ -246,6 +246,7 @@ fun VideoPlayerScreenContent(
     thumbnailLoader: suspend (String) -> Bitmap? = { null },
     durationLoader: suspend (String) -> Long = { 0L },
     enableNativePlayerSurface: Boolean = true,
+    onOpenMediaLibrary: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
@@ -310,7 +311,8 @@ fun VideoPlayerScreenContent(
                 onBack = onBack,
                 onAddFolderClick = onAddFolderClick,
                 onOpenVideoFileClick = onOpenVideoFileClick,
-                onRefreshClick = onRefreshClick
+                onRefreshClick = onRefreshClick,
+                onOpenMediaLibrary = onOpenMediaLibrary
             )
 
             OemHorizontalAccentDivider()
@@ -427,7 +429,8 @@ private fun VideoLibraryHeader(
     onBack: () -> Unit,
     onAddFolderClick: () -> Unit,
     onOpenVideoFileClick: () -> Unit,
-    onRefreshClick: () -> Unit
+    onRefreshClick: () -> Unit,
+    onOpenMediaLibrary: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
@@ -450,7 +453,7 @@ private fun VideoLibraryHeader(
                 .testTag("video_back_button")
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                 contentDescription = stringResource(R.string.cd_back),
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(26.dp)
@@ -458,7 +461,7 @@ private fun VideoLibraryHeader(
         }
 
         Icon(
-            imageVector = Icons.Rounded.OndemandVideo,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.video(),
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(26.dp)
@@ -487,7 +490,7 @@ private fun VideoLibraryHeader(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Usb,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(13.dp)
@@ -530,7 +533,7 @@ private fun VideoLibraryHeader(
                 .testTag("video_add_folder_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.CreateNewFolder,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.folder(),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
@@ -555,7 +558,7 @@ private fun VideoLibraryHeader(
                 .testTag("video_open_file_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.Movie,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.video(),
                 contentDescription = null,
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(18.dp)
@@ -566,6 +569,34 @@ private fun VideoLibraryHeader(
                 color = palette.textPrimary,
                 style = MaterialTheme.typography.labelLarge
             )
+        }
+
+        if (onOpenMediaLibrary != null) {
+            OutlinedButton(
+                onClick = {
+                    playUiClick()
+                    onOpenMediaLibrary()
+                },
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("video_open_library_manager_button")
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaNavGlyphs.layers(filled = true),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.media_lib_short),
+                    color = palette.accent,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
 
         IconButton(
@@ -586,7 +617,7 @@ private fun VideoLibraryHeader(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                    imageVector = AutoDeckKiaNavGlyphs.refresh(),
                     contentDescription = stringResource(R.string.video_cd_refresh),
                     tint = palette.iconPrimary,
                     modifier = Modifier.size(22.dp)
@@ -620,7 +651,7 @@ private fun DrivingRestrictedLibraryBanner(speedKmh: Float) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.DirectionsCar,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.car(),
             contentDescription = null,
             tint = Color(0xFFFF6E6E),
             modifier = Modifier.size(22.dp)
@@ -662,7 +693,7 @@ private fun StatusNoticeStrip(
             modifier = Modifier.size(32.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = AutoDeckKiaNavGlyphs.close(),
                 contentDescription = stringResource(R.string.voice_dismiss),
                 tint = palette.textSecondary,
                 modifier = Modifier.size(18.dp)
@@ -693,7 +724,7 @@ private fun DetectedUsbQuickConnectRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Usb,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(22.dp)
@@ -740,7 +771,7 @@ private fun FolderAndSourceBar(
             item(key = VideoFolderFilter.ALL) {
                 FolderFilterChip(
                     label = stringResource(R.string.video_filter_all, allVideosCount),
-                    icon = Icons.Rounded.VideoLibrary,
+                    icon = AutoDeckKiaVehicleMediaGlyphs.video(),
                     selected = selectedFolderKey == VideoFolderFilter.ALL,
                     testTag = "video_filter_all",
                     onClick = {
@@ -753,7 +784,7 @@ private fun FolderAndSourceBar(
                 item(key = VideoFolderFilter.USB_ONLY) {
                     FolderFilterChip(
                         label = stringResource(R.string.video_filter_usb, usbCount),
-                        icon = Icons.Rounded.Usb,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.usb(),
                         selected = selectedFolderKey == VideoFolderFilter.USB_ONLY,
                         testTag = "video_filter_usb",
                         onClick = {
@@ -767,9 +798,9 @@ private fun FolderAndSourceBar(
                 FolderFilterChip(
                     label = "${folder.displayName} (${folder.videoCount})",
                     icon = if (folder.origin == VideoSourceOrigin.USB_DRIVE) {
-                        Icons.Rounded.Usb
+                        AutoDeckKiaVehicleMediaGlyphs.usb()
                     } else {
-                        Icons.Rounded.Folder
+                        AutoDeckKiaVehicleMediaGlyphs.folder()
                     },
                     selected = selectedFolderKey == folder.folderKey,
                     testTag = "video_folder_chip_${folder.displayName}",
@@ -803,9 +834,9 @@ private fun FolderAndSourceBar(
                     ) {
                         Icon(
                             imageVector = if (root.origin == VideoSourceOrigin.USB_DRIVE) {
-                                Icons.Rounded.Usb
+                                AutoDeckKiaVehicleMediaGlyphs.usb()
                             } else {
-                                Icons.Rounded.Storage
+                                AutoDeckKiaVehicleMediaGlyphs.storage()
                             },
                             contentDescription = null,
                             tint = if (root.isAvailable) palette.textSecondary else Color(0xFFFFB74D),
@@ -825,7 +856,7 @@ private fun FolderAndSourceBar(
                             modifier = Modifier.size(26.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = AutoDeckKiaNavGlyphs.close(),
                                 contentDescription = stringResource(R.string.video_cd_remove_folder),
                                 tint = palette.textSecondary,
                                 modifier = Modifier.size(14.dp)
@@ -943,7 +974,7 @@ private fun VideoThumbnailCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.OndemandVideo,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.video(),
                             contentDescription = item.displayName,
                             tint = palette.accent.copy(alpha = 0.65f),
                             modifier = Modifier.size(44.dp)
@@ -975,7 +1006,7 @@ private fun VideoThumbnailCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.play(),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(26.dp)
@@ -995,9 +1026,9 @@ private fun VideoThumbnailCard(
                 ) {
                     Icon(
                         imageVector = if (item.origin == VideoSourceOrigin.USB_DRIVE) {
-                            Icons.Rounded.Usb
+                            AutoDeckKiaVehicleMediaGlyphs.usb()
                         } else {
-                            Icons.Rounded.Storage
+                            AutoDeckKiaVehicleMediaGlyphs.storage()
                         },
                         contentDescription = null,
                         tint = if (item.origin == VideoSourceOrigin.USB_DRIVE) palette.accent else Color.White,
@@ -1152,7 +1183,7 @@ private fun VideoLibraryEmptyState(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.OndemandVideo,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.video(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(34.dp)
@@ -1200,7 +1231,7 @@ private fun VideoLibraryEmptyState(
                                 .testTag("video_empty_connect_usb_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Usb,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1224,7 +1255,7 @@ private fun VideoLibraryEmptyState(
                             .testTag("video_empty_add_folder_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CreateNewFolder,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.folder(),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1244,7 +1275,7 @@ private fun VideoLibraryEmptyState(
                             .testTag("video_empty_open_file_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Movie,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.video(),
                             contentDescription = null,
                             tint = palette.iconPrimary,
                             modifier = Modifier.size(18.dp)

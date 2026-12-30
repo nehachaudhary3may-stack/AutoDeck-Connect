@@ -1,5 +1,9 @@
 package com.example.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,18 +24,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Palette
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -63,6 +64,7 @@ import com.example.ui.theme.AutoDeckThemeEngine
 import com.example.ui.theme.AutoDeckThemeId
 import com.example.ui.theme.CustomThemeColors
 import com.example.ui.theme.LocalAutoDeckTheme
+import kotlin.math.roundToInt
 
 /**
  * Dedicated Theme Customization section embedded inside AutoDeck Settings.
@@ -76,10 +78,23 @@ import com.example.ui.theme.LocalAutoDeckTheme
 fun ThemeCustomizationSection(
     preferences: LauncherPreferences,
     onApplyTheme: (AutoDeckThemeId, Boolean) -> Unit,
-    onApplyCustomTheme: (CustomThemeColors) -> Unit
+    onApplyCustomTheme: (CustomThemeColors) -> Unit,
+    onImportWallpaper: (Uri) -> Unit = {},
+    onClearWallpaper: () -> Unit = {},
+    onWallpaperDimChange: (Int) -> Unit = {},
+    onResetThemeToDefault: () -> Unit = {},
+    onOpenThemeGallery: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
+
+    val wallpaperPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            onImportWallpaper(uri)
+        }
+    }
 
     var previewingTheme by remember { mutableStateOf<AutoDeckThemeId?>(null) }
     var showCustomEditor by remember { mutableStateOf(false) }
@@ -107,7 +122,7 @@ fun ThemeCustomizationSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Palette,
+                        imageVector = AutoDeckKiaNavGlyphs.palette(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(22.dp)
@@ -135,9 +150,96 @@ fun ThemeCustomizationSection(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     modifier = Modifier.testTag("theme_open_custom_editor_button")
                 ) {
-                    Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(AutoDeckKiaNavGlyphs.edit(), contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.theme_edit_custom_button), maxLines = 1)
+                }
+            }
+
+            if (onOpenThemeGallery != null) {
+                OutlinedButton(
+                    onClick = {
+                        playUiClick()
+                        onOpenThemeGallery()
+                    },
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_theme_gallery_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.palette(filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.theme_gallery_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // PRIMARY APPEARANCE MODES: WHITE MODE & VIOLET MODE
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                listOf(AutoDeckThemeId.WHITE_MODE, AutoDeckThemeId.VIOLET_MODE).forEach { modeId ->
+                    val modePalette = remember(modeId) { AutoDeckThemeEngine.resolvePalette(modeId) }
+                    val isSelected = preferences.themeId == modeId
+                    Surface(
+                        color = modePalette.panelTop,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) palette.accent else palette.borderSubtle
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clickable {
+                                playUiClick()
+                                onApplyTheme(modeId, preferences.autoCoordinateIcons)
+                            }
+                            .testTag("appearance_mode_${modeId.key}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = modeId.displayName,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = modePalette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (modeId == AutoDeckThemeId.WHITE_MODE) "Daytime minimal" else "Nighttime violet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = modePalette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
+                                    contentDescription = "Active",
+                                    tint = modePalette.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -176,7 +278,7 @@ fun ThemeCustomizationSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = AutoDeckKiaNavGlyphs.sparkles(),
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(16.dp)
@@ -211,6 +313,145 @@ fun ThemeCustomizationSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textSecondary
             )
+
+            HorizontalDivider(color = palette.borderSubtle)
+
+            // CUSTOM WALLPAPER PICKER + DIM SCRIM + RESET THEME
+            val hasWallpaper = preferences.customWallpaperPath.isNotBlank()
+            Surface(
+                color = palette.panelElevated.copy(alpha = 0.60f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.borderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = AutoDeckKiaNavGlyphs.image(),
+                                contentDescription = null,
+                                tint = palette.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.theme_wallpaper_title),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (hasWallpaper) R.string.theme_wallpaper_active else R.string.theme_wallpaper_none
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    playUiClick()
+                                    wallpaperPicker.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("theme_choose_wallpaper_button")
+                            ) {
+                                Text(stringResource(R.string.theme_wallpaper_choose), maxLines = 1)
+                            }
+                            if (hasWallpaper) {
+                                OutlinedButton(
+                                    onClick = {
+                                        playUiClick()
+                                        onClearWallpaper()
+                                    },
+                                    border = BorderStroke(1.dp, palette.borderSubtle),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textSecondary),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("theme_clear_wallpaper_button")
+                                ) {
+                                    Icon(
+                                        imageVector = AutoDeckKiaNavGlyphs.delete(),
+                                        contentDescription = stringResource(R.string.theme_wallpaper_clear),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(stringResource(R.string.theme_wallpaper_clear), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+
+                    if (hasWallpaper) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.theme_wallpaper_dim, preferences.wallpaperDimPercent),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = palette.textSecondary
+                            )
+                            Slider(
+                                value = preferences.wallpaperDimPercent.toFloat(),
+                                onValueChange = { onWallpaperDimChange(it.roundToInt().coerceIn(0, 85)) },
+                                valueRange = 0f..85f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = palette.accent,
+                                    activeTrackColor = palette.accent,
+                                    inactiveTrackColor = palette.sliderTrackBg
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("theme_wallpaper_dim_slider")
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                playUiClick()
+                                onResetThemeToDefault()
+                            },
+                            border = BorderStroke(1.dp, palette.borderSubtle),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textSecondary),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("theme_reset_default_button")
+                        ) {
+                            Icon(
+                                imageVector = AutoDeckKiaNavGlyphs.restore(),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.theme_reset_default), maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -287,7 +528,8 @@ private fun ThemeGalleryCard(
         ) {
             com.example.ui.theme.ThemeDecorativeBackground(
                 palette = previewPalette,
-                intensity = 1.1f
+                intensity = 1.1f,
+                showWallpaper = false
             )
             Column(
                 modifier = Modifier
@@ -309,7 +551,7 @@ private fun ThemeGalleryCard(
                     )
                     if (isApplied) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
+                            imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
                             contentDescription = null,
                             tint = previewPalette.accent,
                             modifier = Modifier.size(14.dp)
@@ -489,7 +731,7 @@ private fun ThemePreviewDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.GridView,
+                                imageVector = AutoDeckKiaNavGlyphs.gridApps(),
                                 contentDescription = null,
                                 tint = candidatePalette.accent,
                                 modifier = Modifier.size(18.dp)
@@ -556,7 +798,7 @@ private fun ThemePreviewDialog(
                             .minimumInteractiveComponentSize()
                             .testTag("theme_preview_apply_button")
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AutoDeckKiaNavGlyphs.check(), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.theme_action_apply))
                     }

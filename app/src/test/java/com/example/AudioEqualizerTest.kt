@@ -3,7 +3,10 @@ package com.example
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -92,10 +95,11 @@ class AudioEqualizerTest {
     )
 
     @Test
-    fun soundPresets_containAllTwelveRequiredPresetsWithinSafeHeadroom() {
-        assertEquals(12, SoundPreset.entries.size)
+    fun soundPresets_containAllThirteenRequiredPresetsWithinSafeHeadroom() {
+        assertEquals(13, SoundPreset.entries.size)
         val expectedNames = listOf(
             "AutoDeck Original",
+            "Normal",
             "3D Concert",
             "Deep Bass",
             "Powerful Bass",
@@ -109,6 +113,10 @@ class AudioEqualizerTest {
             "Custom"
         )
         assertEquals(expectedNames, SoundPreset.entries.map { it.displayName })
+        assertTrue(
+            "Normal preset must be flat 0 dB across all 10 bands",
+            SoundPreset.NORMAL.tenBandDb.all { it == 0f }
+        )
         SoundPreset.entries.forEach { preset ->
             assertEquals("Preset ${preset.displayName} must have 10 bands", 10, preset.tenBandDb.size)
             preset.tenBandDb.forEach { db ->
@@ -391,6 +399,7 @@ class AudioEqualizerTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("eq_balance_unavailable").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_fader_mcu_notice").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("eq_loudness_unavailable").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("5-Band Hardware Equalizer").assertIsDisplayed()
 
@@ -416,7 +425,11 @@ class AudioEqualizerTest {
 
         composeTestRule.setContent {
             AutoDeckTheme(themeId = AutoDeckThemeId.MIDNIGHT_BLUE) {
-                Box(modifier = Modifier.size(width = 640.dp, height = 640.dp)) {
+                Column(
+                    modifier = Modifier
+                        .size(width = 640.dp, height = 640.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
                     EqualizerSettingsSection(
                         config = EqualizerConfig(),
                         capabilities = fullCapabilities,
@@ -432,12 +445,12 @@ class AudioEqualizerTest {
         }
 
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("settings_eq_master_switch").performClick()
-        composeTestRule.onNodeWithTag("settings_eq_concert_switch").performClick()
-        composeTestRule.onNodeWithTag("settings_eq_bass_switch").performClick()
-        composeTestRule.onNodeWithTag("settings_eq_preset_rock").performClick()
-        composeTestRule.onNodeWithTag("settings_eq_open_studio_button").performClick()
-        composeTestRule.onNodeWithTag("settings_eq_restore_defaults_button").performClick()
+        composeTestRule.onNodeWithTag("settings_eq_open_studio_button").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("settings_eq_preset_rock").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("settings_eq_master_switch").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("settings_eq_concert_switch").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("settings_eq_bass_switch").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("settings_eq_restore_defaults_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(true, masterVal)
@@ -446,5 +459,186 @@ class AudioEqualizerTest {
         assertEquals(SoundPreset.ROCK, presetVal)
         assertEquals(1, openedStudio)
         assertEquals(1, restored)
+    }
+
+    @Test
+    fun soundStudio2_fourChannelFaderAndFullCustomProfileRoundTripWorkAccurately() {
+        // Rear + Right panning must attenuate Front-Left most, Front-Right moderately, Rear-Left balance only, Rear-Right 0 dB
+        val atten = EqualizerDspMath.computeFourChannelAttenuationDb(balance = 0.5f, fader = 0.5f)
+        assertEquals(4, atten.size)
+        assertEquals(-12.0f, atten[0], 0.05f) // FL: -6 (bal) + -6 (fade)
+        assertEquals(-6.0f, atten[1], 0.05f)  // FR:  0 (bal) + -6 (fade)
+        assertEquals(-6.0f, atten[2], 0.05f)  // RL: -6 (bal) +  0 (fade)
+        assertEquals(0.0f, atten[3], 0.05f)   // RR: unattenuated 0 dB
+        assertTrue(atten.all { it <= 0f })
+
+        val fullProfile = CustomEqualizerProfile(
+            id = "ss2_1",
+            name = "Creta Highway Stage",
+            bandLevelsDb = listOf(3f, 2f, 1f, 0f, -0.5f, 0.5f, 1.5f, 2.5f, 3f, 2f),
+            bassToneDb = 2.0f,
+            midToneDb = 0.5f,
+            trebleToneDb = 1.5f,
+            concertModeEnabled = true,
+            concertSpace = ConcertSpacePreset.CONCERT_HALL,
+            bassBoostEnabled = true,
+            bassMode = BassModePreset.DEEP_BASS,
+            bassIntensityPercent = 65,
+            balance = -0.25f,
+            fader = -0.35f,
+            loudnessEnabled = true,
+            loudnessPercent = 45,
+            soundstageWidthPercent = 78,
+            musicClarityPercent = 62,
+            vocalClarityPercent = 54,
+            controlledBassPercent = 40,
+            lowFrequencyControlPercent = 80
+        )
+
+        val decoded = EqualizerStorageCodec.decodeCustomProfiles(
+            EqualizerStorageCodec.encodeCustomProfiles(listOf(fullProfile))
+        )
+        assertEquals(1, decoded.size)
+        val restored = decoded.first()
+        assertEquals(-0.25f, restored.balance, 0.01f)
+        assertEquals(-0.35f, restored.fader, 0.01f)
+        assertTrue(restored.loudnessEnabled)
+        assertEquals(45, restored.loudnessPercent)
+        assertEquals(78, restored.soundstageWidthPercent)
+        assertEquals(62, restored.musicClarityPercent)
+        assertEquals(54, restored.vocalClarityPercent)
+        assertEquals(40, restored.controlledBassPercent)
+        assertEquals(80, restored.lowFrequencyControlPercent)
+    }
+
+    @Test
+    fun soundStudio2_sourceClassifierAndUiDisplayAllFiveSourcesAndFaderWhenSupported() {
+        val (activeSource, entries) = com.example.audio.PlaybackSourceClassifier.classifySources(
+            activePackage = "com.example",
+            selfPackage = "com.example",
+            isNativeMusicPlaying = true,
+            nativeMusicOrigin = com.example.music.MusicSourceOrigin.USB_DRIVE,
+            isBluetoothAudioConnected = true,
+            capabilities = fullCapabilities,
+            conflictReason = AudioConflictReason.NONE,
+            hasExternalSession = false
+        )
+        assertEquals(com.example.audio.AudioPlaybackSource.USB_AUDIO, activeSource)
+        assertEquals(5, entries.size)
+        assertEquals(
+            com.example.audio.SourceRoutingSupport.PROJECTION_BYPASSED,
+            entries.first { it.source == com.example.audio.AudioPlaybackSource.ANDROID_AUTO }.support
+        )
+
+        val fourChannelCaps = fullCapabilities.copy(
+            isStereoProcessingOnly = false,
+            outputChannelCount = 4,
+            supportsFader = true
+        )
+        val state = EqualizerUiState(
+            config = EqualizerConfig(masterEnabled = true, fader = -0.25f),
+            capabilities = fourChannelCaps,
+            activePlaybackSource = activeSource,
+            sourceRoutingEntries = entries
+        )
+
+        composeTestRule.setContent {
+            AutoDeckTheme(themeId = AutoDeckThemeId.ORIGINAL_PURPLE) {
+                Box(modifier = Modifier.size(width = 1280.dp, height = 720.dp)) {
+                    EqualizerScreenContent(
+                        systemStatus = sampleSystemStatus,
+                        uiState = state,
+                        onBack = {},
+                        onMasterEnabledChange = {},
+                        onSelectPreset = {},
+                        onBandLevelChange = { _, _ -> },
+                        onToneChange = { _, _, _ -> },
+                        onBalanceChange = {},
+                        onFaderChange = {},
+                        onLoudnessChange = { _, _ -> },
+                        onConcertModeEnabledChange = {},
+                        onSelectConcertSpace = {},
+                        onConcertParamsChange = { _, _, _, _ -> },
+                        onBassBoostEnabledChange = {},
+                        onSelectBassMode = {},
+                        onBassParamsChange = { _, _ -> },
+                        onSaveCustomProfile = {},
+                        onLoadCustomProfile = {},
+                        onDeleteCustomProfile = {},
+                        onResetToDefaults = {},
+                        onRequestVisualizerPermission = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("eq_playback_source_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_source_chip_usb_audio").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_source_chip_local_music").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_source_chip_bluetooth_a2dp").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_source_chip_android_auto").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_source_chip_apple_carplay").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("eq_fader_slider").performScrollTo().assertIsDisplayed()
+
+        // Inspect source routing details dialog
+        composeTestRule.onNodeWithTag("eq_source_routing_info_button").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("eq_source_dialog_close").assertIsDisplayed().performClick()
+    }
+
+    @Test
+    fun settingsEqualizerCard_rendersGraphicCurvePresetsAndCustomToneSliders() {
+        var selectedPreset: SoundPreset? = null
+        var flattenedTone: Triple<Float, Float, Float>? = null
+
+        composeTestRule.setContent {
+            AutoDeckTheme(themeId = AutoDeckThemeId.OBSIDIAN_COBALT) {
+                Box(modifier = Modifier.size(width = 760.dp, height = 1100.dp)) {
+                    EqualizerSettingsSection(
+                        config = EqualizerConfig(
+                            masterEnabled = true,
+                            selectedPreset = SoundPreset.ROCK,
+                            bandLevelsDb = SoundPreset.ROCK.tenBandDb,
+                            bassToneDb = 2.0f,
+                            midToneDb = -0.5f,
+                            trebleToneDb = 1.5f
+                        ),
+                        capabilities = fullCapabilities,
+                        onMasterEnabledChange = {},
+                        onConcertModeEnabledChange = {},
+                        onBassBoostEnabledChange = {},
+                        onSelectPreset = { selectedPreset = it },
+                        onBandLevelChange = { _, _ -> },
+                        onToneChange = { b, m, t -> flattenedTone = Triple(b, m, t) },
+                        onOpenEqualizerClick = {},
+                        onRestoreDefaultsClick = {}
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("settings_equalizer_section").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_preset_rock").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_preset_pop").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_preset_classical").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_preset_custom").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_graphic_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_response_curve").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_band_slider_0").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_tone_panel").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_bass_tone_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_mid_tone_slider").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_eq_treble_tone_slider").assertIsDisplayed()
+
+        // Selecting Classical updates preset
+        composeTestRule.onNodeWithTag("settings_eq_preset_classical").performClick()
+        assertEquals(SoundPreset.CLASSICAL, selectedPreset)
+
+        // Flat 0 dB resets preset to Normal and zeroes Bass/Mid/Treble tone
+        composeTestRule.onNodeWithTag("settings_eq_flatten_button").performClick()
+        assertEquals(SoundPreset.NORMAL, selectedPreset)
+        assertEquals(Triple(0f, 0f, 0f), flattenedTone)
     }
 }

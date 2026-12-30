@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,17 +38,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -57,6 +49,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -72,6 +66,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -84,12 +80,19 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.launcher.InstalledApp
+import com.example.media.MediaUiState
+import com.example.notifications.NotificationPriority
+import com.example.notifications.NotificationSourceCategory
 import com.example.notifications.SmartNotificationEngine
 import com.example.notifications.SmartNotificationItem
 import com.example.notifications.SmartNotificationUiState
+import com.example.system.BrightnessUiState
 import com.example.system.LocalUiSoundFeedback
+import com.example.system.SystemStatusState
+import com.example.system.VolumeUiState
 import com.example.ui.icons.StyledAppIcon
 import com.example.ui.theme.LocalAutoDeckTheme
+import kotlin.math.roundToInt
 
 /**
  * Clean, compact automotive Smart Notification Panel anchored to the right edge so it never
@@ -106,11 +109,30 @@ fun SmartNotificationPanelOverlay(
     onToggleHideSensitive: (Boolean) -> Unit,
     onUpdateAppFilter: (allowAll: Boolean, allowedPackages: Set<String>) -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    systemStatus: SystemStatusState = SystemStatusState(),
+    brightnessState: BrightnessUiState = BrightnessUiState(),
+    volumeState: VolumeUiState = VolumeUiState(),
+    usbStorageCount: Int = 0,
+    mediaState: MediaUiState = MediaUiState(),
+    onBrightnessPercentChange: (Int) -> Unit = {},
+    onRequestWriteSettings: () -> Unit = {},
+    onToggleWifiClick: () -> Unit = {},
+    onOpenHotspotSettingsClick: () -> Unit = {},
+    onOpenBluetoothSettingsClick: () -> Unit = {},
+    onVolumePercentChange: (Int) -> Unit = {},
+    onToggleVolumeMute: () -> Unit = {},
+    onMediaPlayPause: () -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onOpenMusicSources: () -> Unit = {},
+    onToggleCategoryEnabled: (NotificationSourceCategory, Boolean) -> Unit = { _, _ -> },
+    onClearHistory: () -> Unit = {},
+    onRequestPostNotificationsPermission: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
     var showAppFilterDialog by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(NotificationPanelTab.ACTIVE) }
 
     if (visible) {
         BackHandler(onBack = onDismiss)
@@ -123,24 +145,24 @@ fun SmartNotificationPanelOverlay(
         modifier = modifier.fillMaxSize()
     ) {
         val scrimInteraction = remember { MutableInteractionSource() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .clickable(
-                    interactionSource = scrimInteraction,
-                    indication = null,
-                    onClick = onDismiss
-                )
-                .testTag("smart_notification_panel_scrim")
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(
+                        interactionSource = scrimInteraction,
+                        indication = null,
+                        onClick = onDismiss
+                    )
+                    .testTag("smart_notification_panel_scrim")
+            )
             AnimatedVisibility(
                 visible = visible,
                 enter = slideInHorizontally(tween(220)) { it / 2 },
                 exit = slideOutHorizontally(tween(180)) { it / 2 },
                 modifier = Modifier.align(Alignment.CenterEnd)
             ) {
-                val cardInteraction = remember { MutableInteractionSource() }
                 Surface(
                     color = palette.notificationPanelBg,
                     shape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp),
@@ -150,11 +172,9 @@ fun SmartNotificationPanelOverlay(
                         .fillMaxHeight()
                         .fillMaxWidth(0.46f)
                         .widthIn(min = 320.dp, max = 440.dp)
-                        .clickable(
-                            interactionSource = cardInteraction,
-                            indication = null,
-                            onClick = {}
-                        )
+                        .pointerInput(Unit) {
+                            detectTapGestures { }
+                        }
                         .testTag("smart_notification_panel")
                 ) {
                     Column(
@@ -176,7 +196,7 @@ fun SmartNotificationPanelOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Notifications,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bell(muted = false),
                                     contentDescription = null,
                                     tint = palette.accent,
                                     modifier = Modifier.size(22.dp)
@@ -186,7 +206,7 @@ fun SmartNotificationPanelOverlay(
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.notificationTextPrimary
                                 )
-                                if (state.hasNotificationAccess && state.count > 0) {
+                                if (state.count > 0) {
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
@@ -216,15 +236,45 @@ fun SmartNotificationPanelOverlay(
                                     .testTag("notification_panel_close_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Close,
+                                    imageVector = AutoDeckKiaNavGlyphs.close(),
                                     contentDescription = stringResource(R.string.notifications_close),
                                     tint = palette.notificationTextSecondary
                                 )
                             }
                         }
 
-                        // Quick Controls Bar: Privacy toggle | App Filter | Clear All
-                        if (state.hasNotificationAccess) {
+                        // Quick Control Center (Date/Time, Power/Battery, USB, Wi-Fi/BT/Hotspot, Brightness, Volume, Music)
+                        SmartQuickControlsSection(
+                            systemStatus = systemStatus,
+                            brightnessState = brightnessState,
+                            volumeState = volumeState,
+                            usbStorageCount = usbStorageCount,
+                            mediaState = mediaState,
+                            onBrightnessPercentChange = onBrightnessPercentChange,
+                            onRequestWriteSettings = onRequestWriteSettings,
+                            onToggleWifiClick = onToggleWifiClick,
+                            onOpenHotspotSettingsClick = onOpenHotspotSettingsClick,
+                            onOpenBluetoothSettingsClick = onOpenBluetoothSettingsClick,
+                            onVolumePercentChange = onVolumePercentChange,
+                            onToggleVolumeMute = onToggleVolumeMute,
+                            onMediaPlayPause = onMediaPlayPause,
+                            onMediaNext = onMediaNext,
+                            onOpenMusicSources = onOpenMusicSources
+                        )
+
+                        // Notification Centre Tabs (Active, Priority, History, Preferences)
+                        NotificationPanelTabsRow(
+                            selectedTab = selectedTab,
+                            activeCount = state.count,
+                            priorityCount = state.priorityCount,
+                            historyCount = state.history.size,
+                            onSelectTab = { selectedTab = it }
+                        )
+
+                        // Quick Filter Bar on Active / Priority tabs
+                        if ((selectedTab == NotificationPanelTab.ACTIVE || selectedTab == NotificationPanelTab.PRIORITY) &&
+                            (state.hasNotificationAccess || state.visibleNotifications.isNotEmpty())
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -252,9 +302,9 @@ fun SmartNotificationPanelOverlay(
                                 ) {
                                     Icon(
                                         imageVector = if (state.hideSensitivePreviews) {
-                                            Icons.Rounded.VisibilityOff
+                                            AutoDeckKiaNavGlyphs.visibility(visible = false)
                                         } else {
-                                            Icons.Rounded.Visibility
+                                            AutoDeckKiaNavGlyphs.visibility(visible = true)
                                         },
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
@@ -286,7 +336,7 @@ fun SmartNotificationPanelOverlay(
                                     modifier = Modifier.testTag("notification_filter_apps_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.FilterList,
+                                        imageVector = AutoDeckKiaNavGlyphs.tune(),
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -313,7 +363,7 @@ fun SmartNotificationPanelOverlay(
                                         modifier = Modifier.testTag("notification_clear_all_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.ClearAll,
+                                            imageVector = AutoDeckKiaNavGlyphs.delete(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -329,86 +379,179 @@ fun SmartNotificationPanelOverlay(
 
                         HorizontalDivider(color = palette.borderSubtle)
 
-                        // Body Content
-                        when {
-                            !state.hasNotificationAccess -> {
-                                NotificationPermissionRequiredCard(
-                                    onOpenSettings = {
-                                        playUiClick()
-                                        onOpenNotificationAccessSettings()
+                        // Body Content by Tab
+                        when (selectedTab) {
+                            NotificationPanelTab.ACTIVE -> {
+                                when {
+                                    !state.hasNotificationAccess && state.visibleNotifications.isEmpty() -> {
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            NotificationPermissionRequiredCard(
+                                                onOpenSettings = {
+                                                    playUiClick()
+                                                    onOpenNotificationAccessSettings()
+                                                }
+                                            )
+                                        }
                                     }
+
+                                    state.visibleNotifications.isEmpty() -> {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Column(
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier.padding(20.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bell(muted = true),
+                                                    contentDescription = null,
+                                                    tint = palette.notificationTextSecondary.copy(alpha = 0.7f),
+                                                    modifier = Modifier.size(38.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.notifications_empty_title),
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = palette.notificationTextPrimary
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.notifications_empty_detail),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = palette.notificationTextSecondary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    else -> {
+                                        val context = LocalContext.current
+                                        val hiddenText = stringResource(R.string.notifications_sensitive_hidden_text)
+                                        LazyColumn(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                                .testTag("notification_list"),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                            contentPadding = PaddingValues(bottom = 8.dp)
+                                        ) {
+                                            if (!state.hasNotificationAccess) {
+                                                item(key = "compact_access_banner") {
+                                                    NotificationCompactAccessBanner(
+                                                        onOpenSettings = {
+                                                            playUiClick()
+                                                            onOpenNotificationAccessSettings()
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                            items(
+                                                items = state.visibleNotifications,
+                                                key = { it.key }
+                                            ) { item ->
+                                                val appIcon = remember(item.packageName, item.isInternalAutoDeck) {
+                                                    if (item.isInternalAutoDeck) {
+                                                        null
+                                                    } else {
+                                                        runCatching {
+                                                            context.packageManager.getApplicationIcon(item.packageName)
+                                                        }.getOrNull()
+                                                    }
+                                                }
+                                                SmartNotificationCardEnhanced(
+                                                    item = item,
+                                                    appIcon = appIcon,
+                                                    previewText = SmartNotificationEngine.resolveMessagePreview(
+                                                        item = item,
+                                                        hideSensitivePreviews = state.hideSensitivePreviews,
+                                                        hiddenPlaceholder = hiddenText
+                                                    ),
+                                                    timeLabel = SmartNotificationEngine.formatNotificationTime(item.postTimeMs),
+                                                    onClear = {
+                                                        playUiClick()
+                                                        onClearOne(item.key)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            NotificationPanelTab.PRIORITY -> {
+                                val priorityItems = remember(state.visibleNotifications) {
+                                    state.visibleNotifications.filter { it.priority == NotificationPriority.HIGH }
+                                }
+                                if (priorityItems.isEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        NotificationEmptyPriorityBox()
+                                    }
+                                } else {
+                                    val context = LocalContext.current
+                                    val hiddenText = stringResource(R.string.notifications_sensitive_hidden_text)
+                                    LazyColumn(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .testTag("notification_priority_list"),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        contentPadding = PaddingValues(bottom = 8.dp)
+                                    ) {
+                                        items(items = priorityItems, key = { it.key }) { item ->
+                                            val appIcon = remember(item.packageName, item.isInternalAutoDeck) {
+                                                if (item.isInternalAutoDeck) {
+                                                    null
+                                                } else {
+                                                    runCatching {
+                                                        context.packageManager.getApplicationIcon(item.packageName)
+                                                    }.getOrNull()
+                                                }
+                                            }
+                                            SmartNotificationCardEnhanced(
+                                                item = item,
+                                                appIcon = appIcon,
+                                                previewText = SmartNotificationEngine.resolveMessagePreview(
+                                                    item = item,
+                                                    hideSensitivePreviews = state.hideSensitivePreviews,
+                                                    hiddenPlaceholder = hiddenText
+                                                ),
+                                                timeLabel = SmartNotificationEngine.formatNotificationTime(item.postTimeMs),
+                                                onClear = {
+                                                    playUiClick()
+                                                    onClearOne(item.key)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            NotificationPanelTab.HISTORY -> {
+                                NotificationHistoryTabContent(
+                                    history = state.history,
+                                    onClearHistory = onClearHistory,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
 
-                            state.visibleNotifications.isEmpty() -> {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(20.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.NotificationsOff,
-                                            contentDescription = null,
-                                            tint = palette.notificationTextSecondary.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(38.dp)
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.notifications_empty_title),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = palette.notificationTextPrimary
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.notifications_empty_detail),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = palette.notificationTextSecondary,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                }
-                            }
-
-                            else -> {
-                                val context = LocalContext.current
-                                val hiddenText = stringResource(R.string.notifications_sensitive_hidden_text)
-                                LazyColumn(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .testTag("notification_list"),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    contentPadding = PaddingValues(bottom = 8.dp)
-                                ) {
-                                    items(
-                                        items = state.visibleNotifications,
-                                        key = { it.key }
-                                    ) { item ->
-                                        val appIcon = remember(item.packageName) {
-                                            runCatching {
-                                                context.packageManager.getApplicationIcon(item.packageName)
-                                            }.getOrNull()
-                                        }
-                                        SmartNotificationCard(
-                                            item = item,
-                                            appIcon = appIcon,
-                                            previewText = SmartNotificationEngine.resolveMessagePreview(
-                                                item = item,
-                                                hideSensitivePreviews = state.hideSensitivePreviews,
-                                                hiddenPlaceholder = hiddenText
-                                            ),
-                                            timeLabel = SmartNotificationEngine.formatNotificationTime(item.postTimeMs),
-                                            onClear = {
-                                                playUiClick()
-                                                onClearOne(item.key)
-                                            }
-                                        )
-                                    }
-                                }
+                            NotificationPanelTab.PREFS -> {
+                                NotificationPreferencesTabContent(
+                                    state = state,
+                                    onToggleCategoryEnabled = onToggleCategoryEnabled,
+                                    onToggleHideSensitive = onToggleHideSensitive,
+                                    onOpenAppFilter = { showAppFilterDialog = true },
+                                    onRequestPostNotificationsPermission = onRequestPostNotificationsPermission,
+                                    onOpenNotificationAccessSettings = onOpenNotificationAccessSettings,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
 
@@ -419,7 +562,7 @@ fun SmartNotificationPanelOverlay(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Security,
+                                imageVector = AutoDeckKiaNavGlyphs.shield(),
                                 contentDescription = null,
                                 tint = palette.notificationTextSecondary,
                                 modifier = Modifier.size(14.dp)
@@ -448,6 +591,390 @@ fun SmartNotificationPanelOverlay(
                 showAppFilterDialog = false
             }
         )
+    }
+}
+
+@Composable
+private fun SmartQuickControlsSection(
+    systemStatus: SystemStatusState,
+    brightnessState: BrightnessUiState,
+    volumeState: VolumeUiState,
+    usbStorageCount: Int,
+    mediaState: MediaUiState,
+    onBrightnessPercentChange: (Int) -> Unit,
+    onRequestWriteSettings: () -> Unit,
+    onToggleWifiClick: () -> Unit,
+    onOpenHotspotSettingsClick: () -> Unit,
+    onOpenBluetoothSettingsClick: () -> Unit,
+    onVolumePercentChange: (Int) -> Unit,
+    onToggleVolumeMute: () -> Unit,
+    onMediaPlayPause: () -> Unit,
+    onMediaNext: () -> Unit,
+    onOpenMusicSources: () -> Unit
+) {
+    val palette = LocalAutoDeckTheme.current
+    val playUiClick = LocalUiSoundFeedback.current
+
+    Surface(
+        color = palette.notificationCardBg,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, palette.borderSubtle),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("quick_controls_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // Top Status Strip: Live Time & Date + Battery/AC + USB indicator
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = listOf(systemStatus.formattedTime, systemStatus.formattedDate)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • ")
+                        .ifBlank { stringResource(R.string.quick_controls_title) },
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = palette.notificationTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val usbLabel = if (usbStorageCount > 0) {
+                        stringResource(R.string.quick_usb_connected, usbStorageCount.toString())
+                    } else {
+                        stringResource(R.string.quick_usb_none)
+                    }
+                    QuickStatusBadge(
+                        icon = AutoDeckKiaVehicleMediaGlyphs.usb(),
+                        label = usbLabel,
+                        active = usbStorageCount > 0,
+                        testTag = "quick_usb_status_badge"
+                    )
+
+                    val batteryIcon = when {
+                        !systemStatus.isBatteryPresent -> AutoDeckKiaNavGlyphs.power()
+                        systemStatus.isBatteryCharging -> AutoDeckKiaVehicleMediaGlyphs.battery()
+                        else -> AutoDeckKiaVehicleMediaGlyphs.battery()
+                    }
+                    val batteryText = when {
+                        !systemStatus.isBatteryPresent -> stringResource(R.string.quick_power_ac)
+                        systemStatus.isBatteryCharging -> stringResource(R.string.quick_battery_charging, systemStatus.batteryPercent)
+                        else -> stringResource(R.string.quick_battery_percent, systemStatus.batteryPercent)
+                    }
+                    QuickStatusBadge(
+                        icon = batteryIcon,
+                        label = batteryText,
+                        active = !systemStatus.isBatteryPresent || systemStatus.batteryPercent > 20,
+                        testTag = "quick_battery_status_badge"
+                    )
+                }
+            }
+
+            // Quick Connectivity Chips: Wi-Fi | Bluetooth | Hotspot
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuickTileChip(
+                    icon = AutoDeckKiaVehicleMediaGlyphs.wifi(connected = systemStatus.isWifiConnected || systemStatus.isWifiEnabled),
+                    label = systemStatus.wifiSsid.ifBlank { stringResource(R.string.quick_wifi_label) },
+                    active = systemStatus.isWifiConnected || systemStatus.isWifiEnabled,
+                    onClick = {
+                        playUiClick()
+                        onToggleWifiClick()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("quick_wifi_chip")
+                )
+                QuickTileChip(
+                    icon = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = systemStatus.isBluetoothConnected || systemStatus.isBluetoothEnabled),
+                    label = stringResource(R.string.quick_bluetooth_label),
+                    active = systemStatus.isBluetoothConnected || systemStatus.isBluetoothEnabled,
+                    onClick = {
+                        playUiClick()
+                        onOpenBluetoothSettingsClick()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("quick_bluetooth_chip")
+                )
+                QuickTileChip(
+                    icon = AutoDeckKiaVehicleMediaGlyphs.hotspot(active = systemStatus.isHotspotEnabled),
+                    label = stringResource(R.string.quick_hotspot_label),
+                    active = systemStatus.isHotspotEnabled,
+                    onClick = {
+                        playUiClick()
+                        onOpenHotspotSettingsClick()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("quick_hotspot_chip")
+                )
+            }
+
+            // Brightness Slider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.sun(),
+                    contentDescription = stringResource(R.string.quick_brightness_label),
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Slider(
+                    value = brightnessState.percent.toFloat(),
+                    onValueChange = { onBrightnessPercentChange(it.roundToInt().coerceIn(5, 100)) },
+                    valueRange = 5f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.sliderTrackBg
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp)
+                        .testTag("quick_brightness_slider")
+                )
+                Text(
+                    text = "${brightnessState.percent}%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = palette.notificationTextSecondary
+                )
+                if (!brightnessState.canWriteSystemSettings) {
+                    TextButton(
+                        onClick = {
+                            playUiClick()
+                            onRequestWriteSettings()
+                        },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.testTag("quick_brightness_permission_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quick_brightness_allow),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.accent
+                        )
+                    }
+                }
+            }
+
+            // Media Volume Slider
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        playUiClick()
+                        onToggleVolumeMute()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("quick_volume_mute_button")
+                ) {
+                    Icon(
+                        imageVector = if (volumeState.isMuted) {
+                            AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
+                        } else {
+                            AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
+                        },
+                        contentDescription = stringResource(R.string.quick_volume_label),
+                        tint = if (volumeState.isMuted) palette.errorCoral else palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Slider(
+                    value = volumeState.volumePercent.toFloat(),
+                    onValueChange = { onVolumePercentChange(it.roundToInt().coerceIn(0, 100)) },
+                    valueRange = 0f..100f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.sliderTrackBg
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(28.dp)
+                        .testTag("quick_volume_slider")
+                )
+                Text(
+                    text = "${volumeState.volumePercent}%",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = palette.notificationTextSecondary
+                )
+            }
+
+            // Mini Music Transport Row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.panelElevated.copy(alpha = 0.65f))
+                    .border(1.dp, palette.borderSubtle, RoundedCornerShape(10.dp))
+                    .clickable {
+                        playUiClick()
+                        onOpenMusicSources()
+                    }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag("quick_music_mini_bar"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = mediaState.trackTitle.ifBlank { stringResource(R.string.music_no_track_selected) },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.notificationTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (mediaState.artistName.isNotBlank()) {
+                        Text(
+                            text = mediaState.artistName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.notificationTextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        playUiClick()
+                        onMediaPlayPause()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("quick_music_play_pause_button")
+                ) {
+                    Icon(
+                        imageVector = if (mediaState.isPlaying) {
+                            AutoDeckKiaVehicleMediaGlyphs.pause()
+                        } else {
+                            AutoDeckKiaVehicleMediaGlyphs.play()
+                        },
+                        contentDescription = stringResource(R.string.cd_play_pause),
+                        tint = palette.notificationTextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        playUiClick()
+                        onMediaNext()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("quick_music_next_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.skipNext(),
+                        contentDescription = stringResource(R.string.cd_next_track),
+                        tint = palette.notificationTextPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickStatusBadge(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    testTag: String
+) {
+    val palette = LocalAutoDeckTheme.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (active) palette.accentContainer.copy(alpha = 0.65f) else palette.panelElevated.copy(alpha = 0.65f)
+            )
+            .padding(horizontal = 7.dp, vertical = 3.dp)
+            .testTag(testTag)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (active) palette.accent else palette.notificationTextSecondary,
+            modifier = Modifier.size(13.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = palette.notificationTextPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun QuickTileChip(
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAutoDeckTheme.current
+    Surface(
+        onClick = onClick,
+        color = if (active) palette.accentContainer else palette.panelElevated.copy(alpha = 0.7f),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, if (active) palette.accent else palette.borderSubtle),
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) palette.accent else palette.notificationTextSecondary,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.notificationTextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -530,7 +1057,7 @@ private fun SmartNotificationCard(
                     .testTag("notification_clear_item_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    imageVector = AutoDeckKiaNavGlyphs.close(),
                     contentDescription = stringResource(R.string.notifications_clear_one),
                     tint = palette.notificationTextSecondary,
                     modifier = Modifier.size(18.dp)
@@ -560,7 +1087,7 @@ private fun NotificationPermissionRequiredCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.PrivacyTip,
+                imageVector = AutoDeckKiaNavGlyphs.shield(),
                 contentDescription = null,
                 tint = palette.accent,
                 modifier = Modifier.size(22.dp)
@@ -587,7 +1114,7 @@ private fun NotificationPermissionRequiredCard(
                 .minimumInteractiveComponentSize()
                 .testTag("notification_grant_access_button")
         ) {
-            Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AutoDeckKiaNavGlyphs.settings(), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.notifications_open_access_settings))
         }
@@ -646,7 +1173,7 @@ fun NotificationAppFilterDialog(
                         color = palette.textPrimary
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.textSecondary)
+                        Icon(AutoDeckKiaNavGlyphs.close(), contentDescription = null, tint = palette.textSecondary)
                     }
                 }
 

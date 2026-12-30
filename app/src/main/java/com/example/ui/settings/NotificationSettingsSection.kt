@@ -13,13 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -84,7 +79,7 @@ fun NotificationSettingsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Notifications,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bell(muted = false),
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(22.dp)
@@ -180,7 +175,7 @@ fun NotificationSettingsSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = if (hasNotificationAccess) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                    imageVector = if (hasNotificationAccess) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                     contentDescription = null,
                     tint = if (hasNotificationAccess) palette.statusGreen else palette.warningAmber,
                     modifier = Modifier.size(22.dp)
@@ -224,7 +219,7 @@ fun NotificationSettingsSection(
                         .minimumInteractiveComponentSize()
                         .testTag("settings_notifications_access_button")
                 ) {
-                    Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AutoDeckKiaNavGlyphs.settings(), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(stringResource(R.string.notifications_open_access_settings), maxLines = 1)
                 }
@@ -241,7 +236,7 @@ fun NotificationSettingsSection(
                         .minimumInteractiveComponentSize()
                         .testTag("settings_notifications_choose_apps_button")
                 ) {
-                    Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(AutoDeckKiaNavGlyphs.tune(), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     val filterLabel = if (preferences.notificationFilterAllApps) {
                         stringResource(R.string.settings_notifications_apps_all)
@@ -260,7 +255,7 @@ fun NotificationSettingsSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Security,
+                    imageVector = AutoDeckKiaNavGlyphs.shield(),
                     contentDescription = null,
                     tint = palette.textSecondary,
                     modifier = Modifier.size(14.dp)

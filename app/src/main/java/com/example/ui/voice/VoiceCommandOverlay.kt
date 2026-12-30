@@ -35,13 +35,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.VerifiedUser
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -273,9 +268,9 @@ fun VoiceCommandOverlay(
                             ) {
                                 Icon(
                                     imageVector = if (sessionState.isSafetyWarning) {
-                                        Icons.Rounded.VerifiedUser
+                                        AutoDeckKiaNavGlyphs.shield(filled = true)
                                     } else {
-                                        Icons.Rounded.Mic
+                                        AutoDeckKiaVehicleMediaGlyphs.mic()
                                     },
                                     contentDescription = null,
                                     tint = accent,
@@ -360,7 +355,7 @@ fun VoiceCommandOverlay(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
                                     contentDescription = null,
                                     tint = palette.statusGreen,
                                     modifier = Modifier.size(36.dp)
@@ -403,9 +398,9 @@ fun VoiceCommandOverlay(
                             ) {
                                 Icon(
                                     imageVector = if (sessionState.showVoiceSettingsAction) {
-                                        Icons.Rounded.MicOff
+                                        AutoDeckKiaVehicleMediaGlyphs.micOff()
                                     } else {
-                                        Icons.Rounded.ErrorOutline
+                                        AutoDeckKiaNavGlyphs.warning()
                                     },
                                     contentDescription = null,
                                     tint = iconTint,
@@ -481,7 +476,7 @@ fun VoiceCommandOverlay(
                                             .testTag("voice_open_settings_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Settings,
+                                            imageVector = AutoDeckKiaNavGlyphs.settings(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -508,7 +503,7 @@ fun VoiceCommandOverlay(
                                             .testTag("voice_retry_button")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Mic,
+                                            imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -598,7 +593,7 @@ private fun ListeningPulseBadge(rmsDb: Float) {
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Mic,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                 contentDescription = stringResource(R.string.cd_voice_mic_button),
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(32.dp)

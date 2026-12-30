@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -28,27 +30,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Wifi
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,17 +57,24 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
+import com.example.ui.motion.AutoDeckMotionMath
+import com.example.ui.motion.LocalAutoDeckMotion
+import com.example.ui.motion.MotionProfile
+import com.example.ui.motion.autoDeckCardSpecularBevel
 import com.example.ui.theme.AutoDeckIconStyle
 import com.example.ui.theme.AutoDeckThemeEngine
 import com.example.ui.theme.LocalAutoDeckIconStyle
@@ -87,16 +92,33 @@ fun OemPanelCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalAutoDeckTheme.current
+    val motionConfig = LocalAutoDeckMotion.current
     val shape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
+    val targetScale = AutoDeckMotionMath.resolvePressScale(
+        isPressed = onClick != null && isPressed,
+        config = motionConfig
+    )
     val scale by animateFloatAsState(
-        targetValue = if (onClick != null && isPressed) 0.975f else 1f,
+        targetValue = targetScale,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = if (motionConfig.isReducedMotion) Spring.StiffnessHigh else Spring.StiffnessMediumLow
+        ),
+        label = "oem_card_press_scale"
+    )
+    val pressTiltX by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed && motionConfig.effectiveCardDepth && motionConfig.profile == MotionProfile.IMMERSIVE_3D) {
+            1.4f
+        } else {
+            0f
+        },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
-        label = "oem_card_press_scale"
+        label = "oem_card_press_tilt"
     )
 
     val playUiClick = LocalUiSoundFeedback.current
@@ -121,10 +143,19 @@ fun OemPanelCard(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                if (pressTiltX != 0f) {
+                    rotationX = pressTiltX
+                    cameraDistance = 12f * density
+                }
             }
             .clip(shape)
             .background(brush = panelBrush)
             .border(BorderStroke(1.dp, palette.borderSubtle), shape)
+            .autoDeckCardSpecularBevel(
+                cornerRadius = cornerRadius,
+                isLightTheme = palette.isLightTheme,
+                config = motionConfig
+            )
             .then(clickableModifier)
     ) {
         content()
@@ -229,10 +260,16 @@ fun AutoDeck2Header(
     onPowerClick: () -> Unit,
     onBluetoothClick: () -> Unit,
     onMenuClick: () -> Unit,
+    onDriveModeClick: (() -> Unit)? = null,
+    onWidgetsClick: (() -> Unit)? = null,
+    onQuickSettingsClick: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
+    onSosClick: (() -> Unit)? = LocalAutoDeckSosTrigger.current,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
-    val headerHeight = if (isCompactHeight) 54.dp else 66.dp
+    val playUiClick = LocalUiSoundFeedback.current
+    val headerMinHeight = if (isCompactHeight) 56.dp else 66.dp
     val headerTextStyle = MaterialTheme.typography.titleLarge.copy(
         fontSize = if (isCompactHeight) 18.sp else 23.sp,
         fontWeight = FontWeight.SemiBold,
@@ -241,123 +278,294 @@ fun AutoDeck2Header(
     )
     val iconSize = if (isCompactHeight) 22.dp else 26.dp
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
-            .height(headerHeight)
-            .padding(horizontal = horizontalPadding)
+            .heightIn(min = headerMinHeight)
+            .padding(horizontal = horizontalPadding),
+        contentAlignment = Alignment.Center
     ) {
-        // Left: Live Time
-        Text(
-            text = systemStatus.formattedTime.ifBlank { "--:--" },
-            style = headerTextStyle,
-            color = palette.textPrimary,
-            maxLines = 1,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .testTag("header_time_text")
-        )
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val effectiveWidth = maxWidth / fontScale
+        val compactPills = effectiveWidth < 860.dp
+        val showSosLabel = effectiveWidth >= 880.dp
+        val showCenterDate = effectiveWidth >= 520.dp
+        val useBalancedCenter = effectiveWidth >= 1040.dp
+        val pillGap = if (compactPills) 6.dp else 10.dp
+        val rightIconGap = if (isCompactHeight || effectiveWidth < 760.dp) 0.dp else 4.dp
 
-        // Center: Live Date (optically dead-center)
-        Text(
-            text = systemStatus.formattedDate.ifBlank { "---, --/--" },
-            style = headerTextStyle.copy(fontWeight = FontWeight.Medium),
-            color = palette.textPrimary.copy(alpha = 0.96f),
-            maxLines = 1,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .testTag("header_date_text")
-        )
-
-        // Right cluster matching IMAGE 1 order: Power | Phone | Wi-Fi | Bluetooth | Hamburger
-        Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 2.dp else 6.dp)
-        ) {
-            HeaderActionTouchTarget(
-                onClick = onPowerClick,
-                testTag = "header_power_button"
+        @Composable
+        fun LeftCluster(modifier: Modifier = Modifier) {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(pillGap)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PowerSettingsNew,
-                    contentDescription = stringResource(R.string.cd_power_ambient),
-                    tint = palette.iconPrimary,
-                    modifier = Modifier.size(iconSize + 3.dp)
+                Text(
+                    text = systemStatus.formattedTime.ifBlank { "--:--" },
+                    style = headerTextStyle,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.testTag("header_time_text")
                 )
-            }
-
-            HeaderActionTouchTarget(
-                onClick = onBluetoothClick,
-                testTag = "header_phone_status"
-            ) {
-                ConnectivityStatusIcon(
-                    icon = Icons.Rounded.Smartphone,
-                    isConnected = systemStatus.isPhoneConnected,
-                    contentDescription = stringResource(
-                        if (systemStatus.isPhoneConnected) {
-                            R.string.cd_phone_connected
-                        } else {
-                            R.string.cd_phone_disconnected
+                if (onDriveModeClick != null) {
+                    Surface(
+                        onClick = {
+                            playUiClick()
+                            onDriveModeClick()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.accentContainer,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .height(34.dp)
+                            .testTag("header_drive_mode_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (compactPills) 9.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.car(),
+                                contentDescription = stringResource(R.string.cd_drive_mode),
+                                tint = palette.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            if (!compactPills) {
+                                Text(
+                                    text = stringResource(R.string.drive_mode_pill),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
-                    ),
-                    iconSize = iconSize
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .testTag("header_wifi_status"),
-                contentAlignment = Alignment.Center
-            ) {
-                ConnectivityStatusIcon(
-                    icon = Icons.Rounded.Wifi,
-                    isConnected = systemStatus.isWifiConnected,
-                    contentDescription = stringResource(
-                        if (systemStatus.isWifiConnected) {
-                            R.string.cd_wifi_connected
-                        } else {
-                            R.string.cd_wifi_disconnected
+                    }
+                }
+                if (onWidgetsClick != null) {
+                    Surface(
+                        onClick = {
+                            playUiClick()
+                            onWidgetsClick()
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.panelMid.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, palette.borderSubtle),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .height(34.dp)
+                            .testTag("dashboard_widgets_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (compactPills) 9.dp else 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = AutoDeckKiaNavGlyphs.widgets(),
+                                contentDescription = stringResource(R.string.widgets_dashboard_title),
+                                tint = palette.accent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            if (!compactPills) {
+                                Text(
+                                    text = stringResource(R.string.widgets_pill_label),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
-                    ),
-                    iconSize = iconSize + 1.dp
-                )
+                    }
+                }
             }
+        }
 
-            HeaderActionTouchTarget(
-                onClick = onBluetoothClick,
-                testTag = "header_bluetooth_status"
+        @Composable
+        fun RightCluster(modifier: Modifier = Modifier) {
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(rightIconGap)
             ) {
-                ConnectivityStatusIcon(
-                    icon = Icons.Rounded.Bluetooth,
-                    isConnected = systemStatus.isBluetoothConnected,
-                    contentDescription = stringResource(
-                        if (systemStatus.isBluetoothConnected) {
-                            R.string.cd_bluetooth_connected
-                        } else {
-                            R.string.cd_bluetooth_disconnected
-                        }
-                    ),
-                    iconSize = iconSize
-                )
-            }
+                HeaderActionTouchTarget(
+                    onClick = onPowerClick,
+                    testTag = "header_power_button"
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.power(),
+                        contentDescription = stringResource(R.string.cd_power_ambient),
+                        tint = palette.iconPrimary,
+                        modifier = Modifier.size(iconSize + 3.dp)
+                    )
+                }
 
-            val menuCd = stringResource(R.string.cd_header_menu)
-            HeaderActionTouchTarget(
-                onClick = onMenuClick,
-                testTag = "header_menu_button"
-            ) {
-                OemHamburgerIcon(
-                    color = palette.iconPrimary,
+                HeaderActionTouchTarget(
+                    onClick = onBluetoothClick,
+                    testTag = "header_phone_status"
+                ) {
+                    ConnectivityStatusIcon(
+                        icon = AutoDeckKiaVehicleMediaGlyphs.smartphone(),
+                        isConnected = systemStatus.isPhoneConnected,
+                        contentDescription = stringResource(
+                            if (systemStatus.isPhoneConnected) {
+                                R.string.cd_phone_connected
+                            } else {
+                                R.string.cd_phone_disconnected
+                            }
+                        ),
+                        iconSize = iconSize
+                    )
+                }
+
+                Box(
                     modifier = Modifier
-                        .semantics { contentDescription = menuCd }
-                        .size(
-                            width = if (isCompactHeight) 24.dp else 28.dp,
-                            height = if (isCompactHeight) 17.dp else 20.dp
+                        .size(if (effectiveWidth < 760.dp) 36.dp else 40.dp)
+                        .testTag("header_wifi_status"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ConnectivityStatusIcon(
+                        icon = AutoDeckKiaVehicleMediaGlyphs.wifi(connected = true),
+                        isConnected = systemStatus.isWifiConnected,
+                        contentDescription = stringResource(
+                            if (systemStatus.isWifiConnected) {
+                                R.string.cd_wifi_connected
+                            } else {
+                                R.string.cd_wifi_disconnected
+                            }
+                        ),
+                        iconSize = iconSize + 1.dp
+                    )
+                }
+
+                HeaderActionTouchTarget(
+                    onClick = onBluetoothClick,
+                    testTag = "header_bluetooth_status"
+                ) {
+                    ConnectivityStatusIcon(
+                        icon = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true),
+                        isConnected = systemStatus.isBluetoothConnected,
+                        contentDescription = stringResource(
+                            if (systemStatus.isBluetoothConnected) {
+                                R.string.cd_bluetooth_connected
+                            } else {
+                                R.string.cd_bluetooth_disconnected
+                            }
+                        ),
+                        iconSize = iconSize
+                    )
+                }
+
+                if (onSearchClick != null) {
+                    HeaderActionTouchTarget(
+                        onClick = onSearchClick,
+                        testTag = "header_search_button"
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaNavGlyphs.search(),
+                            contentDescription = "AutoDeck Search",
+                            tint = palette.iconPrimary,
+                            modifier = Modifier.size(iconSize)
                         )
+                    }
+                }
+
+                if (onQuickSettingsClick != null) {
+                    HeaderActionTouchTarget(
+                        onClick = onQuickSettingsClick,
+                        testTag = "header_quick_settings_button"
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaNavGlyphs.tune(),
+                            contentDescription = "Control Centre 2.0",
+                            tint = palette.iconPrimary,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
+                }
+
+                val menuCd = stringResource(R.string.cd_header_menu)
+                HeaderActionTouchTarget(
+                    onClick = onMenuClick,
+                    testTag = "header_menu_button"
+                ) {
+                    OemHamburgerIcon(
+                        color = palette.iconPrimary,
+                        modifier = Modifier
+                            .semantics { contentDescription = menuCd }
+                            .size(
+                                width = if (isCompactHeight) 24.dp else 28.dp,
+                                height = if (isCompactHeight) 17.dp else 20.dp
+                            )
+                    )
+                }
+
+                if (onSosClick != null) {
+                    Spacer(modifier = Modifier.width(if (effectiveWidth < 760.dp) 4.dp else 8.dp))
+                    OemSosHeaderButton(
+                        onClick = onSosClick,
+                        showLabel = showSosLabel,
+                        isCompact = isCompactHeight,
+                        testTag = "header_sos_button"
+                    )
+                }
+            }
+        }
+
+        // Non-overlapping horizontal partitioning guarantees the Screensaver (power) button
+        // never collides with left pills or center date across resolutions and display scaling.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (showCenterDate && useBalancedCenter) {
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    LeftCluster()
+                }
+                Text(
+                    text = systemStatus.formattedDate.ifBlank { "---, --/--" },
+                    style = headerTextStyle.copy(fontWeight = FontWeight.Medium),
+                    color = palette.textPrimary.copy(alpha = 0.96f),
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("header_date_text")
                 )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    RightCluster()
+                }
+            } else {
+                LeftCluster()
+                Spacer(modifier = Modifier.weight(1f))
+                if (showCenterDate) {
+                    Text(
+                        text = systemStatus.formattedDate.ifBlank { "---, --/--" },
+                        style = headerTextStyle.copy(
+                            fontSize = if (compactPills) 16.sp else headerTextStyle.fontSize,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = palette.textPrimary.copy(alpha = 0.96f),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("header_date_text")
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+                RightCluster()
             }
         }
     }
@@ -380,8 +588,8 @@ private fun HeaderActionTouchTarget(
     )
     Box(
         modifier = Modifier
-            .size(44.dp)
             .minimumInteractiveComponentSize()
+            .size(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -440,6 +648,99 @@ private fun OemHamburgerIcon(
 /**
  * Secondary-screen top status bar (used on Launcher Settings and Installed Apps Drawer).
  */
+/**
+ * CompositionLocal providing a direct navigation trigger to AutoDeck's Emergency SOS Centre
+ * across major launcher screens without altering unrelated screen signatures.
+ */
+val LocalAutoDeckSosTrigger = compositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * Compact, high-contrast automotive OEM Emergency SOS button designed for top-right header bars.
+ * Maintains a 48.dp minimum touch target, subtle specular glass bevel, and crisp red visibility
+ * across both light and dark AutoDeck themes.
+ */
+@Composable
+fun OemSosHeaderButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true,
+    isCompact: Boolean = false,
+    testTag: String = "header_sos_button"
+) {
+    val palette = LocalAutoDeckTheme.current
+    val playUiClick = LocalUiSoundFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "sos_header_scale"
+    )
+    val pillHeight = if (isCompact) 32.dp else 34.dp
+    val topRed = if (palette.isLightTheme) Color(0xFFE53935) else Color(0xFFD93834)
+    val bottomRed = if (palette.isLightTheme) Color(0xFFB71C1C) else Color(0xFF9F1D1A)
+    val borderColor = if (palette.isLightTheme) Color.White.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.36f)
+    val sosCd = stringResource(R.string.cd_header_sos)
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .shadow(
+                elevation = if (palette.isLightTheme) 4.dp else 6.dp,
+                shape = RoundedCornerShape(999.dp),
+                ambientColor = topRed.copy(alpha = 0.36f),
+                spotColor = bottomRed.copy(alpha = 0.45f),
+                clip = false
+            )
+            .clip(RoundedCornerShape(999.dp))
+            .background(Brush.verticalGradient(listOf(topRed, bottomRed)))
+            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(999.dp))
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = Color.White),
+                onClick = {
+                    playUiClick()
+                    onClick()
+                }
+            )
+            .semantics { contentDescription = sosCd }
+            .height(pillHeight)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = if (showLabel) 10.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = AutoDeckKiaNavGlyphs.emergencySiren(filled = true),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(if (isCompact) 15.dp else 16.dp)
+            )
+            if (showLabel) {
+                Text(
+                    text = stringResource(R.string.emergency_sos_label),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp,
+                        fontSize = if (isCompact) 11.sp else 12.sp
+                    ),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun OemTopStatusBar(
     systemStatus: SystemStatusState,
@@ -447,6 +748,7 @@ fun OemTopStatusBar(
     onLauncherSettingsClick: () -> Unit,
     onBluetoothClick: () -> Unit,
     isHomeHighlighted: Boolean = false,
+    onSosClick: (() -> Unit)? = LocalAutoDeckSosTrigger.current,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
@@ -474,7 +776,7 @@ fun OemTopStatusBar(
                     .testTag("top_bar_home_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Home,
+                    imageVector = AutoDeckKiaNavGlyphs.home(),
                     contentDescription = stringResource(R.string.cd_home_button),
                     tint = if (isHomeHighlighted) palette.iconPrimary else palette.textSecondary,
                     modifier = Modifier.size(26.dp)
@@ -495,7 +797,7 @@ fun OemTopStatusBar(
                         .testTag("top_bar_launcher_settings_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Tune,
+                        imageVector = AutoDeckKiaNavGlyphs.tune(),
                         contentDescription = stringResource(R.string.cd_launcher_settings),
                         tint = palette.textSecondary,
                         modifier = Modifier.size(22.dp)
@@ -512,7 +814,7 @@ fun OemTopStatusBar(
                         .testTag("top_bar_bluetooth_status")
                 ) {
                     ConnectivityStatusIcon(
-                        icon = Icons.Rounded.Bluetooth,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true),
                         isConnected = systemStatus.isBluetoothConnected,
                         contentDescription = stringResource(R.string.cd_bluetooth_status),
                         iconSize = 21.dp
@@ -524,7 +826,7 @@ fun OemTopStatusBar(
                     contentAlignment = Alignment.Center
                 ) {
                     ConnectivityStatusIcon(
-                        icon = Icons.Rounded.Wifi,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.wifi(connected = true),
                         isConnected = systemStatus.isWifiConnected,
                         contentDescription = stringResource(R.string.cd_wifi_status),
                         iconSize = 21.dp
@@ -545,6 +847,16 @@ fun OemTopStatusBar(
                     maxLines = 1,
                     modifier = Modifier.testTag("top_bar_clock_text")
                 )
+
+                if (onSosClick != null) {
+                    Spacer(modifier = Modifier.width(10.dp))
+                    OemSosHeaderButton(
+                        onClick = onSosClick,
+                        showLabel = true,
+                        isCompact = true,
+                        testTag = "top_bar_sos_button"
+                    )
+                }
             }
         }
         OemHorizontalAccentDivider()
@@ -739,7 +1051,7 @@ fun OemPhoneEmblem(
                 .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f)), CircleShape)
         )
         Icon(
-            imageVector = Icons.Rounded.Call,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.phone(),
             contentDescription = stringResource(R.string.cd_phone_panel),
             tint = ink,
             modifier = Modifier.size(size * 0.46f)
@@ -916,7 +1228,7 @@ fun OemAlbumArtPlaceholder(modifier: Modifier = Modifier) {
             )
         }
         Icon(
-            imageVector = Icons.Rounded.MusicNote,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
             contentDescription = stringResource(R.string.cd_album_art),
             tint = palette.iconSubtle.copy(alpha = 0.85f),
             modifier = Modifier.fillMaxSize(0.40f)

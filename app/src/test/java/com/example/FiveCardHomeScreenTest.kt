@@ -105,7 +105,8 @@ class FiveCardHomeScreenTest {
                         onAppleCarPlayClick = {},
                         onVolumePercentChange = {},
                         onToggleVolumeMute = {},
-                        onRefreshVolume = {}
+                        onRefreshVolume = {},
+                        primaryWidgetMode = com.example.widgets.ClockMusicSlotMode.MUSIC
                     )
                 }
             }

@@ -35,23 +35,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.AudioFile
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Usb
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,7 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +73,7 @@ import com.example.music.MusicAlbumGroup
 import com.example.music.MusicArtistGroup
 import com.example.music.MusicFolderGroup
 import com.example.music.MusicLibrarySection
+import com.example.music.MusicSourceFilter
 import com.example.music.MusicSourceOrigin
 import com.example.music.MusicStorageRoot
 import com.example.music.UsbAudioTrack
@@ -119,6 +108,7 @@ fun UsbMusicPlayerScreen(
     onEnableDemoMode: () -> Unit = {},
     onDisableDemoMode: () -> Unit = {},
     onSelectSection: (MusicLibrarySection) -> Unit,
+    onSelectSourceFilter: (MusicSourceFilter) -> Unit = {},
     onSelectGroup: (String?) -> Unit,
     onPlayTrack: (UsbAudioTrack, List<UsbAudioTrack>) -> Unit,
     onPlayPause: () -> Unit,
@@ -134,7 +124,21 @@ fun UsbMusicPlayerScreen(
     onDismissNotice: () -> Unit,
     loadTrackArtwork: suspend (String) -> Bitmap?,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    btState: com.example.connectivity.BluetoothConnectivityState = com.example.connectivity.BluetoothConnectivityState(),
+    externalMediaState: com.example.media.MediaUiState = com.example.media.MediaUiState(),
+    onExternalPlayPause: () -> Unit = {},
+    onExternalPrevious: () -> Unit = {},
+    onExternalNext: () -> Unit = {},
+    onExternalSeekTo: (Long) -> Unit = {},
+    onExternalToggleShuffle: () -> Unit = {},
+    onExternalCycleRepeat: () -> Unit = {},
+    onOpenBluetoothSettings: () -> Unit = {},
+    musicPlayerCustomization: MusicPlayerCustomization = MusicPlayerCustomization(),
+    onUpdateMusicPlayerCustomization: (MusicPlayerCustomization) -> Unit = {},
+    onOpenVisualizer: (() -> Unit)? = null,
+    onQuickSelectPreset: ((com.example.audio.SoundPreset) -> Unit)? = null,
+    onQuickLoadCustomProfile: ((com.example.audio.CustomEqualizerProfile) -> Unit)? = null
 ) {
     val folderTreeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -180,6 +184,7 @@ fun UsbMusicPlayerScreen(
         onEnableDemoMode = onEnableDemoMode,
         onDisableDemoMode = onDisableDemoMode,
         onSelectSection = onSelectSection,
+        onSelectSourceFilter = onSelectSourceFilter,
         onSelectGroup = onSelectGroup,
         onPlayTrack = onPlayTrack,
         onPlayPause = onPlayPause,
@@ -194,7 +199,21 @@ fun UsbMusicPlayerScreen(
         onOpenSoundStudio = onOpenSoundStudio,
         onDismissNotice = onDismissNotice,
         loadTrackArtwork = loadTrackArtwork,
-        modifier = modifier
+        modifier = modifier,
+        btState = btState,
+        externalMediaState = externalMediaState,
+        onExternalPlayPause = onExternalPlayPause,
+        onExternalPrevious = onExternalPrevious,
+        onExternalNext = onExternalNext,
+        onExternalSeekTo = onExternalSeekTo,
+        onExternalToggleShuffle = onExternalToggleShuffle,
+        onExternalCycleRepeat = onExternalCycleRepeat,
+        onOpenBluetoothSettings = onOpenBluetoothSettings,
+        musicPlayerCustomization = musicPlayerCustomization,
+        onUpdateMusicPlayerCustomization = onUpdateMusicPlayerCustomization,
+        onOpenVisualizer = onOpenVisualizer,
+        onQuickSelectPreset = onQuickSelectPreset,
+        onQuickLoadCustomProfile = onQuickLoadCustomProfile
     )
 }
 
@@ -217,6 +236,7 @@ fun UsbMusicPlayerScreenContent(
     onEnableDemoMode: () -> Unit = {},
     onDisableDemoMode: () -> Unit = {},
     onSelectSection: (MusicLibrarySection) -> Unit,
+    onSelectSourceFilter: (MusicSourceFilter) -> Unit = {},
     onSelectGroup: (String?) -> Unit,
     onPlayTrack: (UsbAudioTrack, List<UsbAudioTrack>) -> Unit,
     onPlayPause: () -> Unit,
@@ -231,12 +251,36 @@ fun UsbMusicPlayerScreenContent(
     onOpenSoundStudio: () -> Unit,
     onDismissNotice: () -> Unit,
     loadTrackArtwork: suspend (String) -> Bitmap? = { null },
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    btState: com.example.connectivity.BluetoothConnectivityState = com.example.connectivity.BluetoothConnectivityState(),
+    externalMediaState: com.example.media.MediaUiState = com.example.media.MediaUiState(),
+    onExternalPlayPause: () -> Unit = {},
+    onExternalPrevious: () -> Unit = {},
+    onExternalNext: () -> Unit = {},
+    onExternalSeekTo: (Long) -> Unit = {},
+    onExternalToggleShuffle: () -> Unit = {},
+    onExternalCycleRepeat: () -> Unit = {},
+    onOpenBluetoothSettings: () -> Unit = {},
+    musicPlayerCustomization: MusicPlayerCustomization = MusicPlayerCustomization(),
+    onUpdateMusicPlayerCustomization: (MusicPlayerCustomization) -> Unit = {},
+    onOpenVisualizer: (() -> Unit)? = null,
+    onQuickSelectPreset: ((com.example.audio.SoundPreset) -> Unit)? = null,
+    onQuickLoadCustomProfile: ((com.example.audio.CustomEqualizerProfile) -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val currentTrack = uiState.playback.currentTrack
     val usbDriveCount = uiState.detectedVolumes.count { it.isRemovableUsb }
         .coerceAtLeast(uiState.storageRoots.count { it.origin == MusicSourceOrigin.USB_DRIVE && it.isAvailable })
+
+    val externalPlayingOnly = externalMediaState.isActiveSession &&
+        externalMediaState.isPlaying &&
+        !uiState.playback.isPlaying &&
+        currentTrack == null
+    var deckMode by remember {
+        mutableStateOf(
+            if (externalPlayingOnly) MusicDeckMode.BLUETOOTH else MusicDeckMode.LIBRARY
+        )
+    }
 
     Box(
         modifier = modifier
@@ -287,7 +331,7 @@ fun UsbMusicPlayerScreenContent(
                         modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Left Pane (~39%): Now Playing Console
+                        // Left Pane (~42%): Premium OEM Now Playing Console
                         UsbMusicNowPlayingPane(
                             playback = uiState.playback,
                             isFavourite = currentTrack != null && currentTrack.uriString in uiState.favouriteUris,
@@ -305,12 +349,32 @@ fun UsbMusicPlayerScreenContent(
                             onVolumePercentChange = onVolumePercentChange,
                             onToggleVolumeMute = onToggleVolumeMute,
                             onOpenSoundStudio = onOpenSoundStudio,
-                            modifier = Modifier.weight(0.39f)
+                            btState = btState,
+                            externalMediaState = externalMediaState,
+                            deckMode = deckMode,
+                            onSelectDeckMode = { deckMode = it },
+                            onExternalPlayPause = onExternalPlayPause,
+                            onExternalPrevious = onExternalPrevious,
+                            onExternalNext = onExternalNext,
+                            onExternalSeekTo = onExternalSeekTo,
+                            onExternalToggleShuffle = onExternalToggleShuffle,
+                            onExternalCycleRepeat = onExternalCycleRepeat,
+                            onOpenBluetoothSettings = onOpenBluetoothSettings,
+                            customization = musicPlayerCustomization,
+                            onUpdateCustomization = onUpdateMusicPlayerCustomization,
+                            onOpenVisualizer = onOpenVisualizer,
+                            onQuickSelectPreset = onQuickSelectPreset,
+                            onQuickLoadCustomProfile = onQuickLoadCustomProfile,
+                            modifier = Modifier.weight(0.42f)
                         )
 
-                        // Right Pane (~61%): 6-Section USB Music Library
+                        // Right Pane (~58%): 6-Section USB & Local Music Library
                         UsbMusicLibraryPane(
                             uiState = uiState,
+                            isBluetoothDeckSelected = deckMode == MusicDeckMode.BLUETOOTH,
+                            isBluetoothConnected = btState.connectedDevice != null ||
+                                btState.isA2dpActive ||
+                                externalMediaState.isActiveSession,
                             onAddFolderClick = onAddFolderClick,
                             onConnectVolumeClick = onConnectVolumeClick,
                             onOpenAudioFileClick = onOpenAudioFileClick,
@@ -319,13 +383,21 @@ fun UsbMusicPlayerScreenContent(
                             onDisableDemoMode = onDisableDemoMode,
                             onRemoveStorageRoot = onRemoveStorageRoot,
                             onSelectSection = onSelectSection,
+                            onSelectSourceFilter = { filter ->
+                                deckMode = MusicDeckMode.LIBRARY
+                                onSelectSourceFilter(filter)
+                            },
+                            onSelectBluetoothDeck = { deckMode = MusicDeckMode.BLUETOOTH },
                             onSelectGroup = onSelectGroup,
-                            onPlayTrack = onPlayTrack,
+                            onPlayTrack = { track, queue ->
+                                deckMode = MusicDeckMode.LIBRARY
+                                onPlayTrack(track, queue)
+                            },
                             onToggleFavourite = onToggleFavourite,
                             onDismissNotice = onDismissNotice,
                             loadTrackArtwork = loadTrackArtwork,
                             modifier = Modifier
-                                .weight(0.61f)
+                                .weight(0.58f)
                                 .fillMaxHeight()
                         )
                     }
@@ -351,13 +423,33 @@ fun UsbMusicPlayerScreenContent(
                             onVolumePercentChange = onVolumePercentChange,
                             onToggleVolumeMute = onToggleVolumeMute,
                             onOpenSoundStudio = onOpenSoundStudio,
+                            btState = btState,
+                            externalMediaState = externalMediaState,
+                            deckMode = deckMode,
+                            onSelectDeckMode = { deckMode = it },
+                            onExternalPlayPause = onExternalPlayPause,
+                            onExternalPrevious = onExternalPrevious,
+                            onExternalNext = onExternalNext,
+                            onExternalSeekTo = onExternalSeekTo,
+                            onExternalToggleShuffle = onExternalToggleShuffle,
+                            onExternalCycleRepeat = onExternalCycleRepeat,
+                            onOpenBluetoothSettings = onOpenBluetoothSettings,
+                            customization = musicPlayerCustomization,
+                            onUpdateCustomization = onUpdateMusicPlayerCustomization,
+                            onOpenVisualizer = onOpenVisualizer,
+                            onQuickSelectPreset = onQuickSelectPreset,
+                            onQuickLoadCustomProfile = onQuickLoadCustomProfile,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.45f)
+                                .weight(0.46f)
                         )
 
                         UsbMusicLibraryPane(
                             uiState = uiState,
+                            isBluetoothDeckSelected = deckMode == MusicDeckMode.BLUETOOTH,
+                            isBluetoothConnected = btState.connectedDevice != null ||
+                                btState.isA2dpActive ||
+                                externalMediaState.isActiveSession,
                             onAddFolderClick = onAddFolderClick,
                             onConnectVolumeClick = onConnectVolumeClick,
                             onOpenAudioFileClick = onOpenAudioFileClick,
@@ -366,14 +458,22 @@ fun UsbMusicPlayerScreenContent(
                             onDisableDemoMode = onDisableDemoMode,
                             onRemoveStorageRoot = onRemoveStorageRoot,
                             onSelectSection = onSelectSection,
+                            onSelectSourceFilter = { filter ->
+                                deckMode = MusicDeckMode.LIBRARY
+                                onSelectSourceFilter(filter)
+                            },
+                            onSelectBluetoothDeck = { deckMode = MusicDeckMode.BLUETOOTH },
                             onSelectGroup = onSelectGroup,
-                            onPlayTrack = onPlayTrack,
+                            onPlayTrack = { track, queue ->
+                                deckMode = MusicDeckMode.LIBRARY
+                                onPlayTrack(track, queue)
+                            },
                             onToggleFavourite = onToggleFavourite,
                             onDismissNotice = onDismissNotice,
                             loadTrackArtwork = loadTrackArtwork,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.55f)
+                                .weight(0.54f)
                         )
                     }
                 }
@@ -417,7 +517,7 @@ private fun UsbMusicHeader(
                 .testTag("usb_music_back_button")
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                 contentDescription = stringResource(R.string.cd_back),
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(26.dp)
@@ -425,7 +525,7 @@ private fun UsbMusicHeader(
         }
 
         Icon(
-            imageVector = Icons.Rounded.LibraryMusic,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(24.dp)
@@ -471,7 +571,7 @@ private fun UsbMusicHeader(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Usb,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(13.dp)
@@ -517,7 +617,7 @@ private fun UsbMusicHeader(
                 .testTag("usb_music_add_folder_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.CreateNewFolder,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.folder(),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
@@ -541,7 +641,7 @@ private fun UsbMusicHeader(
                 .testTag("usb_music_open_file_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.AudioFile,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
                 contentDescription = null,
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(18.dp)
@@ -564,7 +664,7 @@ private fun UsbMusicHeader(
                 .testTag("usb_music_header_eq_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.GraphicEq,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                 contentDescription = stringResource(R.string.cd_equalizer_button),
                 tint = if (isEqActive) palette.accent else palette.iconPrimary,
                 modifier = Modifier.size(24.dp)
@@ -592,7 +692,7 @@ private fun UsbMusicHeader(
                 )
             } else {
                 Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                    imageVector = AutoDeckKiaNavGlyphs.refresh(),
                     contentDescription = stringResource(R.string.music_refresh_usb_action),
                     tint = palette.iconPrimary,
                     modifier = Modifier.size(18.dp)
@@ -621,6 +721,8 @@ private fun UsbMusicHeader(
 @Composable
 private fun UsbMusicLibraryPane(
     uiState: UsbMusicUiState,
+    isBluetoothDeckSelected: Boolean,
+    isBluetoothConnected: Boolean,
     onAddFolderClick: () -> Unit,
     onConnectVolumeClick: (DetectedUsbAudioVolume) -> Unit,
     onOpenAudioFileClick: () -> Unit,
@@ -629,6 +731,8 @@ private fun UsbMusicLibraryPane(
     onDisableDemoMode: () -> Unit,
     onRemoveStorageRoot: (String) -> Unit,
     onSelectSection: (MusicLibrarySection) -> Unit,
+    onSelectSourceFilter: (MusicSourceFilter) -> Unit,
+    onSelectBluetoothDeck: () -> Unit,
     onSelectGroup: (String?) -> Unit,
     onPlayTrack: (UsbAudioTrack, List<UsbAudioTrack>) -> Unit,
     onToggleFavourite: (String) -> Unit,
@@ -680,7 +784,7 @@ private fun UsbMusicLibraryPane(
                 )
                 IconButton(onClick = onDismissNotice, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AutoDeckKiaNavGlyphs.close(),
                         contentDescription = stringResource(R.string.voice_dismiss),
                         tint = palette.textSecondary,
                         modifier = Modifier.size(16.dp)
@@ -708,7 +812,7 @@ private fun UsbMusicLibraryPane(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Usb,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                                 contentDescription = null,
                                 tint = palette.accent,
                                 modifier = Modifier.size(20.dp)
@@ -777,6 +881,115 @@ private fun UsbMusicLibraryPane(
             }
         }
 
+        // Source Filter Strip (All | USB Drive | Local Device | Bluetooth)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("usb_music_source_filter_row")
+        ) {
+            items(MusicSourceFilter.entries, key = { it.key }) { filter ->
+                val isFilterSelected = !isBluetoothDeckSelected && uiState.sourceFilter == filter
+                val filterLabelRes = when (filter) {
+                    MusicSourceFilter.ALL -> R.string.music_filter_all
+                    MusicSourceFilter.USB_DRIVE -> R.string.music_filter_usb
+                    MusicSourceFilter.LOCAL_DEVICE -> R.string.music_filter_local
+                }
+                val filterTag = when (filter) {
+                    MusicSourceFilter.ALL -> "usb_music_filter_all"
+                    MusicSourceFilter.USB_DRIVE -> "usb_music_filter_usb"
+                    MusicSourceFilter.LOCAL_DEVICE -> "usb_music_filter_local"
+                }
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isFilterSelected) palette.accentContainer else palette.buttonSurface.copy(alpha = 0.72f)
+                        )
+                        .border(
+                            width = if (isFilterSelected) 1.2.dp else 1.dp,
+                            color = if (isFilterSelected) palette.accent else palette.borderSubtle,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            playUiClick()
+                            onSelectSourceFilter(filter)
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag(filterTag),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = when (filter) {
+                            MusicSourceFilter.ALL -> AutoDeckKiaVehicleMediaGlyphs.musicNote()
+                            MusicSourceFilter.USB_DRIVE -> AutoDeckKiaVehicleMediaGlyphs.usb()
+                            MusicSourceFilter.LOCAL_DEVICE -> AutoDeckKiaVehicleMediaGlyphs.storage()
+                        },
+                        contentDescription = null,
+                        tint = if (isFilterSelected) palette.accent else palette.textSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(filterLabelRes),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isFilterSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isFilterSelected) palette.textPrimary else palette.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Bluetooth Audio Source Pill
+            item(key = "bluetooth") {
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(
+                            if (isBluetoothDeckSelected) palette.accentContainer else palette.buttonSurface.copy(alpha = 0.72f)
+                        )
+                        .border(
+                            width = if (isBluetoothDeckSelected) 1.2.dp else 1.dp,
+                            color = if (isBluetoothDeckSelected) palette.accent else palette.borderSubtle,
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            playUiClick()
+                            onSelectBluetoothDeck()
+                        }
+                        .padding(horizontal = 12.dp)
+                        .testTag("usb_music_filter_bluetooth"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
+                        contentDescription = null,
+                        tint = when {
+                            isBluetoothDeckSelected -> palette.accent
+                            isBluetoothConnected -> Color(0xFF4CD97B)
+                            else -> palette.textSecondary
+                        },
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.music_filter_bluetooth),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isBluetoothDeckSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isBluetoothDeckSelected) palette.textPrimary else palette.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         // Linked USB / Storage Roots Chips
         if (uiState.storageRoots.isNotEmpty()) {
             LazyRow(
@@ -828,6 +1041,42 @@ private fun UsbMusicLibraryPane(
                     )
                 }
 
+                uiState.filteredTracks.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.music_empty_section_songs),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = palette.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            if (uiState.sourceFilter != MusicSourceFilter.ALL) {
+                                OutlinedButton(
+                                    onClick = {
+                                        playUiClick()
+                                        onSelectSourceFilter(MusicSourceFilter.ALL)
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f))
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.music_filter_all),
+                                        color = palette.accent
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 else -> {
                     LibrarySectionContent(
                         uiState = uiState,
@@ -853,11 +1102,12 @@ private fun LibrarySectionContent(
     val palette = LocalAutoDeckTheme.current
     val currentUri = uiState.playback.currentTrack?.uriString
     val groupKey = uiState.selectedGroupKey
+    val scopedTracks = uiState.filteredTracks
 
     when (uiState.selectedSection) {
         MusicLibrarySection.ALL_SONGS -> {
             TrackListView(
-                tracks = uiState.allTracks,
+                tracks = scopedTracks,
                 currentTrackUri = currentUri,
                 isPlaying = uiState.playback.isPlaying,
                 favouriteUris = uiState.favouriteUris,
@@ -895,14 +1145,15 @@ private fun LibrarySectionContent(
         }
 
         MusicLibrarySection.FOLDERS -> {
+            val folders = uiState.filteredFolders
             if (groupKey == null) {
                 FolderGroupList(
-                    folders = uiState.folders,
+                    folders = folders,
                     onSelectFolder = { onSelectGroup(it.folderKey) }
                 )
             } else {
-                val folderName = uiState.folders.firstOrNull { it.folderKey == groupKey }?.displayName ?: "Folder"
-                val tracks = uiState.allTracks.filter { it.folderKey == groupKey }
+                val folderName = folders.firstOrNull { it.folderKey == groupKey }?.displayName ?: "Folder"
+                val tracks = scopedTracks.filter { it.folderKey == groupKey }
                 GroupDrilldownView(
                     groupTitle = folderName,
                     onBackToGroups = { onSelectGroup(null) },
@@ -918,14 +1169,15 @@ private fun LibrarySectionContent(
         }
 
         MusicLibrarySection.ALBUMS -> {
+            val albums = uiState.filteredAlbums
             if (groupKey == null) {
                 AlbumGroupList(
-                    albums = uiState.albums,
+                    albums = albums,
                     onSelectAlbum = { onSelectGroup(it.albumKey) }
                 )
             } else {
-                val albumName = uiState.albums.firstOrNull { it.albumKey == groupKey }?.albumName ?: "Album"
-                val tracks = uiState.allTracks.filter { it.album.equals(albumName, ignoreCase = true) }
+                val albumName = albums.firstOrNull { it.albumKey == groupKey }?.albumName ?: "Album"
+                val tracks = scopedTracks.filter { it.album.equals(albumName, ignoreCase = true) }
                 GroupDrilldownView(
                     groupTitle = albumName,
                     onBackToGroups = { onSelectGroup(null) },
@@ -941,14 +1193,15 @@ private fun LibrarySectionContent(
         }
 
         MusicLibrarySection.ARTISTS -> {
+            val artists = uiState.filteredArtists
             if (groupKey == null) {
                 ArtistGroupList(
-                    artists = uiState.artists,
+                    artists = artists,
                     onSelectArtist = { onSelectGroup(it.artistKey) }
                 )
             } else {
-                val artistName = uiState.artists.firstOrNull { it.artistKey == groupKey }?.artistName ?: "Artist"
-                val tracks = uiState.allTracks.filter { it.artist.equals(artistName, ignoreCase = true) }
+                val artistName = artists.firstOrNull { it.artistKey == groupKey }?.artistName ?: "Artist"
+                val tracks = scopedTracks.filter { it.artist.equals(artistName, ignoreCase = true) }
                 GroupDrilldownView(
                     groupTitle = artistName,
                     onBackToGroups = { onSelectGroup(null) },
@@ -989,7 +1242,7 @@ private fun GroupDrilldownView(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                 contentDescription = stringResource(R.string.cd_back),
                 tint = palette.accent,
                 modifier = Modifier.size(20.dp)
@@ -1039,7 +1292,7 @@ private fun FolderGroupList(
             GroupRowCard(
                 title = folder.displayName,
                 subtitle = stringResource(R.string.music_track_count_short, folder.trackCount),
-                icon = if (folder.origin == MusicSourceOrigin.USB_DRIVE) Icons.Rounded.Usb else Icons.Rounded.Folder,
+                icon = if (folder.origin == MusicSourceOrigin.USB_DRIVE) AutoDeckKiaVehicleMediaGlyphs.usb() else AutoDeckKiaVehicleMediaGlyphs.folder(),
                 testTag = "usb_music_folder_${folder.displayName}",
                 onClick = { onSelectFolder(folder) }
             )
@@ -1063,7 +1316,7 @@ private fun AlbumGroupList(
             GroupRowCard(
                 title = album.albumName,
                 subtitle = "${album.artistName} • ${stringResource(R.string.music_track_count_short, album.trackCount)}",
-                icon = Icons.Rounded.Album,
+                icon = AutoDeckKiaVehicleMediaGlyphs.disc(),
                 testTag = "usb_music_album_${album.albumName}",
                 onClick = { onSelectAlbum(album) }
             )
@@ -1087,7 +1340,7 @@ private fun ArtistGroupList(
             GroupRowCard(
                 title = artist.artistName,
                 subtitle = stringResource(R.string.music_artist_summary, artist.trackCount, artist.albumCount),
-                icon = Icons.Rounded.Person,
+                icon = AutoDeckKiaNavGlyphs.person(),
                 testTag = "usb_music_artist_${artist.artistName}",
                 onClick = { onSelectArtist(artist) }
             )
@@ -1267,7 +1520,7 @@ private fun TrackRowItem(
             ) {
                 if (isPlaying) {
                     Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(16.dp)
@@ -1301,9 +1554,18 @@ private fun TrackRowItem(
                     )
                 } else if (track.origin == MusicSourceOrigin.USB_DRIVE) {
                     Icon(
-                        imageVector = Icons.Rounded.Usb,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                         contentDescription = null,
                         tint = palette.accent.copy(alpha = 0.85f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                } else if (track.origin == MusicSourceOrigin.INTERNAL_STORAGE ||
+                    track.origin == MusicSourceOrigin.SINGLE_FILE
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.storage(),
+                        contentDescription = null,
+                        tint = Color(0xFF4CD97B).copy(alpha = 0.88f),
                         modifier = Modifier.size(12.dp)
                     )
                 }
@@ -1335,7 +1597,7 @@ private fun TrackRowItem(
                 .testTag("usb_music_fav_${track.title}")
         ) {
             Icon(
-                imageVector = if (isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                imageVector = AutoDeckKiaNavGlyphs.star(filled = isFavourite),
                 contentDescription = stringResource(R.string.music_cd_favourite),
                 tint = if (isFavourite) palette.accent else palette.textSecondary.copy(alpha = 0.75f),
                 modifier = Modifier.size(20.dp)
@@ -1364,7 +1626,7 @@ private fun LinkedMusicRootChip(
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(
-            imageVector = if (root.origin == MusicSourceOrigin.USB_DRIVE) Icons.Rounded.Usb else Icons.Rounded.Storage,
+            imageVector = if (root.origin == MusicSourceOrigin.USB_DRIVE) AutoDeckKiaVehicleMediaGlyphs.usb() else AutoDeckKiaVehicleMediaGlyphs.storage(),
             contentDescription = null,
             tint = if (root.isAvailable) palette.textSecondary else Color(0xFFFFB74D),
             modifier = Modifier.size(14.dp)
@@ -1380,7 +1642,7 @@ private fun LinkedMusicRootChip(
         )
         IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                imageVector = AutoDeckKiaNavGlyphs.close(),
                 contentDescription = stringResource(R.string.video_cd_remove_folder),
                 tint = palette.textSecondary,
                 modifier = Modifier.size(14.dp)
@@ -1404,7 +1666,7 @@ private fun MusicErrorBanner(error: UsbMusicPlaybackError) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
-            imageVector = if (error.isStorageRemoved) Icons.Rounded.Usb else Icons.Rounded.ErrorOutline,
+            imageVector = if (error.isStorageRemoved) AutoDeckKiaVehicleMediaGlyphs.usb() else AutoDeckKiaNavGlyphs.warning(),
             contentDescription = null,
             tint = Color(0xFFFFB74D),
             modifier = Modifier.size(22.dp)
@@ -1444,7 +1706,7 @@ private fun DemoModeActiveBanner(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.LibraryMusic,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
             contentDescription = null,
             tint = amber,
             modifier = Modifier.size(20.dp)
@@ -1526,7 +1788,7 @@ private fun UsbMusicEmptyState(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Usb,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(28.dp)
@@ -1568,7 +1830,7 @@ private fun UsbMusicEmptyState(
                             .testTag("usb_music_demo_library_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.LibraryMusic,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -1595,7 +1857,7 @@ private fun UsbMusicEmptyState(
                             .height(46.dp)
                             .testTag("usb_music_empty_connect_usb")
                     ) {
-                        Icon(imageVector = Icons.Rounded.Usb, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(text = stringResource(R.string.video_connect_usb_action, firstUsb.label))
                     }
@@ -1613,7 +1875,7 @@ private fun UsbMusicEmptyState(
                         .testTag("usb_music_empty_refresh_usb_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = AutoDeckKiaNavGlyphs.refresh(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(18.dp)
@@ -1646,7 +1908,7 @@ private fun UsbMusicEmptyState(
                         .height(44.dp)
                         .testTag("usb_music_empty_add_folder")
                 ) {
-                    Icon(imageVector = Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(imageVector = AutoDeckKiaVehicleMediaGlyphs.folder(), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(text = stringResource(R.string.music_action_add_usb))
                 }
@@ -1673,12 +1935,12 @@ private fun UsbMusicEmptyState(
 }
 
 private fun sectionIcon(section: MusicLibrarySection): ImageVector = when (section) {
-    MusicLibrarySection.ALL_SONGS -> Icons.Rounded.LibraryMusic
-    MusicLibrarySection.FOLDERS -> Icons.Rounded.Folder
-    MusicLibrarySection.ALBUMS -> Icons.Rounded.Album
-    MusicLibrarySection.ARTISTS -> Icons.Rounded.Person
-    MusicLibrarySection.RECENTLY_PLAYED -> Icons.Rounded.History
-    MusicLibrarySection.FAVOURITES -> Icons.Rounded.Favorite
+    MusicLibrarySection.ALL_SONGS -> AutoDeckKiaVehicleMediaGlyphs.musicNote()
+    MusicLibrarySection.FOLDERS -> AutoDeckKiaVehicleMediaGlyphs.folder()
+    MusicLibrarySection.ALBUMS -> AutoDeckKiaVehicleMediaGlyphs.disc()
+    MusicLibrarySection.ARTISTS -> AutoDeckKiaNavGlyphs.person()
+    MusicLibrarySection.RECENTLY_PLAYED -> AutoDeckKiaNavGlyphs.history()
+    MusicLibrarySection.FAVOURITES -> AutoDeckKiaNavGlyphs.star(filled = true)
 }
 
 private fun sectionTitleRes(section: MusicLibrarySection): Int = when (section) {

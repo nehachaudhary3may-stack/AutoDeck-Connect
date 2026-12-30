@@ -23,13 +23,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.PhoneInTalk
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Star
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -165,7 +160,7 @@ fun NativeDialerPane(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                                imageVector = AutoDeckKiaNavGlyphs.backspace(),
                                 contentDescription = stringResource(R.string.connectivity_dialer_backspace),
                                 tint = palette.iconPrimary,
                                 modifier = Modifier.size(24.dp)
@@ -286,7 +281,7 @@ fun NativeDialerPane(
                                 .height(54.dp)
                                 .testTag("dialer_return_active_call_button")
                         ) {
-                            Icon(Icons.Rounded.PhoneInTalk, contentDescription = null, modifier = Modifier.size(22.dp))
+                            Icon(AutoDeckKiaVehicleMediaGlyphs.phone(filled = true), contentDescription = null, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "${stringResource(R.string.connectivity_call_return)} (${ContactsCallLogRepository.formatCallDuration(activeCallState.durationSeconds)})",
@@ -312,7 +307,7 @@ fun NativeDialerPane(
                                 .height(56.dp)
                                 .testTag("dialer_call_button")
                         ) {
-                            Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(24.dp))
+                            Icon(AutoDeckKiaVehicleMediaGlyphs.phone(filled = true), contentDescription = null, modifier = Modifier.size(24.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.connectivity_dialer_call),
@@ -348,7 +343,7 @@ fun NativeDialerPane(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.BluetoothConnected,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = btState.connectedDevice != null),
                             contentDescription = null,
                             tint = if (btState.connectedDevice != null) Color(0xFF4CD97B) else palette.textSecondary,
                             modifier = Modifier.size(24.dp)
@@ -391,7 +386,7 @@ fun NativeDialerPane(
                                     .minimumInteractiveComponentSize()
                                     .testTag("dialer_request_phone_permission_button")
                             ) {
-                                Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(AutoDeckKiaNavGlyphs.shield(), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.connectivity_phone_perm_btn))
                             }
@@ -432,7 +427,7 @@ fun NativeDialerPane(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Star,
+                            imageVector = AutoDeckKiaNavGlyphs.star(filled = true),
                             contentDescription = null,
                             tint = Color(0xFFFFCA28),
                             modifier = Modifier.size(20.dp)
@@ -571,7 +566,7 @@ private fun QuickDialFavoriteRow(
                 .background(Color(0xFF1DB954).copy(alpha = 0.20f))
         ) {
             Icon(
-                imageVector = Icons.Rounded.Call,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.phone(),
                 contentDescription = stringResource(R.string.connectivity_dialer_call),
                 tint = Color(0xFF4CD97B),
                 modifier = Modifier.size(22.dp)

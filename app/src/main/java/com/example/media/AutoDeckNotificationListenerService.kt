@@ -27,6 +27,7 @@ class AutoDeckNotificationListenerService : NotificationListenerService() {
         activeInstance = WeakReference(this)
         _isConnected.value = true
         publishCurrentNotifications()
+        onListenerConnectedCallback?.invoke()
     }
 
     override fun onListenerDisconnected() {
@@ -128,6 +129,27 @@ class AutoDeckNotificationListenerService : NotificationListenerService() {
                 service.publishCurrentNotifications()
                 true
             }.getOrDefault(false)
+        }
+
+        data class MediaNotificationFallback(
+            val title: String,
+            val artist: String,
+            val album: String = ""
+        )
+
+        @Volatile
+        var onListenerConnectedCallback: (() -> Unit)? = null
+
+        fun findMediaNotificationFallback(packageName: String): MediaNotificationFallback? {
+            if (packageName.isBlank()) return null
+            val item = _activeNotifications.value.firstOrNull {
+                it.packageName == packageName &&
+                    (it.category == Notification.CATEGORY_TRANSPORT || it.isOngoing)
+            } ?: return null
+            val title = item.title.trim()
+            val artist = item.text.trim()
+            if (title.isBlank() && artist.isBlank()) return null
+            return MediaNotificationFallback(title = title, artist = artist)
         }
     }
 }

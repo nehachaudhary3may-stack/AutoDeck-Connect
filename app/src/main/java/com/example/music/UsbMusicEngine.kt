@@ -477,6 +477,25 @@ class UsbMusicEngine private constructor(
         _uiState.update { it.copy(selectedGroupKey = groupKey) }
     }
 
+    fun selectSourceFilter(filter: MusicSourceFilter) {
+        _uiState.update {
+            it.copy(
+                sourceFilter = filter,
+                selectedGroupKey = null
+            )
+        }
+    }
+
+    fun applySourceFilterFromKey(sourceKey: String?) {
+        val target = MusicSourceFilter.fromKey(sourceKey)
+        _uiState.update {
+            it.copy(
+                sourceFilter = target,
+                selectedGroupKey = null
+            )
+        }
+    }
+
     fun dismissStatusNotice() {
         _uiState.update { it.copy(statusNotice = null) }
     }

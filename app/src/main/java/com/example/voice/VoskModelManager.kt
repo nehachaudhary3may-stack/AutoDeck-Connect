@@ -64,6 +64,68 @@ class VoskModelManager(context: Context) {
         )
     }
 
+    /**
+     * Copies a pre-packaged offline Vosk acoustic model from APK `assets/vosk_model/`
+     * (if present) into internal storage when no user-imported model is installed yet.
+     * Safe no-op when the APK was built without embedded acoustic model weights.
+     */
+    suspend fun installBundledModelFromAssetsIfPresent(): Boolean = withContext(Dispatchers.IO) {
+        if (inspectInstalledModel().isInstalled) return@withContext true
+        val assetManager = appContext.assets
+        val topEntries = runCatching { assetManager.list(BUNDLED_ASSET_DIR) }.getOrNull()
+        if (topEntries.isNullOrEmpty()) return@withContext false
+
+        val stage = stagingDir
+        try {
+            if (stage.exists()) stage.deleteRecursively()
+            if (!stage.mkdirs()) return@withContext false
+            copyAssetDirRecursively(assetManager, BUNDLED_ASSET_DIR, stage)
+            val validDir = resolveValidVoskModelDirectory(stage) ?: run {
+                stage.deleteRecursively()
+                return@withContext false
+            }
+            val dest = modelRootDir
+            if (dest.exists()) dest.deleteRecursively()
+            if (!validDir.renameTo(dest)) {
+                validDir.copyRecursively(dest, overwrite = true)
+            }
+            stage.deleteRecursively()
+            runCatching { metaFile.writeText("Bundled Creta Offline Model") }
+            inspectInstalledModel().isInstalled
+        } catch (_: Throwable) {
+            runCatching { stage.deleteRecursively() }
+            false
+        }
+    }
+
+    private fun copyAssetDirRecursively(
+        assetManager: android.content.res.AssetManager,
+        assetPath: String,
+        targetDir: File
+    ) {
+        val children = assetManager.list(assetPath).orEmpty()
+        if (children.isEmpty()) {
+            targetDir.parentFile?.mkdirs()
+            assetManager.open(assetPath).use { input ->
+                FileOutputStream(targetDir).use { output ->
+                    input.copyTo(output, bufferSize = 32 * 1024)
+                }
+            }
+        } else {
+            targetDir.mkdirs()
+            children.forEach { child ->
+                val childAsset = "$assetPath/$child"
+                val childFile = File(targetDir, child)
+                val nested = assetManager.list(childAsset).orEmpty()
+                if (nested.isEmpty()) {
+                    copyAssetDirRecursively(assetManager, childAsset, childFile)
+                } else {
+                    copyAssetDirRecursively(assetManager, childAsset, childFile)
+                }
+            }
+        }
+    }
+
     suspend fun importModelFromZip(
         sourceUri: Uri,
         onProgress: (Int) -> Unit = {}
@@ -244,6 +306,7 @@ class VoskModelManager(context: Context) {
     }
 
     companion object {
+        private const val BUNDLED_ASSET_DIR = "vosk_model"
         private const val MODEL_DIR_NAME = "vosk_model"
         private const val STAGING_DIR_NAME = "vosk_model_staging"
         private const val META_FILE_NAME = "vosk_model_meta.txt"

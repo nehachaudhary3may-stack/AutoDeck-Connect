@@ -152,6 +152,17 @@ class AppLauncherRepository(private val context: Context) {
         return autoDetected?.label
     }
 
+    fun isAndroidAutoAvailable(
+        prefs: LauncherPreferences,
+        installedApps: List<InstalledApp>
+    ): Boolean {
+        val configuredPkg = prefs.androidAutoPackage
+        if (configuredPkg.isNotBlank() && pm.getLaunchIntentForPackage(configuredPkg) != null) {
+            return true
+        }
+        return findBestMatch(installedApps, ANDROID_AUTO_PACKAGES, ANDROID_AUTO_KEYWORDS) != null
+    }
+
     fun isAppleCarPlayAvailable(
         prefs: LauncherPreferences,
         installedApps: List<InstalledApp>

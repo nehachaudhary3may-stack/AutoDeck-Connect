@@ -1,6 +1,7 @@
 package com.example.music
 
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -14,9 +15,11 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.LruCache
 import androidx.core.content.ContextCompat
+import com.example.reminders.SmartReminderCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -187,12 +190,24 @@ class UsbMusicLibraryRepository(
         }
 
         val seenUris = tracks.mapTo(HashSet()) { it.uriString }
+        val seenNameKeys = tracks.mapTo(HashSet()) {
+            "${it.displayName.lowercase(Locale.US)}::${it.sizeBytes}"
+        }
         for (single in store.loadSingleAudioFiles()) {
             if (single.uriString in seenUris) continue
             if (isUriReadable(Uri.parse(single.uriString))) {
                 tracks.add(single)
                 seenUris.add(single.uriString)
+                seenNameKeys.add("${single.displayName.lowercase(Locale.US)}::${single.sizeBytes}")
             }
+        }
+
+        for (localTrack in queryLocalMediaStoreAudio()) {
+            val nameKey = "${localTrack.displayName.lowercase(Locale.US)}::${localTrack.sizeBytes}"
+            if (localTrack.uriString in seenUris || nameKey in seenNameKeys) continue
+            tracks.add(localTrack)
+            seenUris.add(localTrack.uriString)
+            seenNameKeys.add(nameKey)
         }
 
         val sortedTracks = tracks.sortedWith(
@@ -208,6 +223,85 @@ class UsbMusicLibraryRepository(
             albums = buildAlbumGroups(sortedTracks),
             artists = buildArtistGroups(sortedTracks)
         )
+    }
+
+    /**
+     * Queries readable audio items exposed via Android's scoped [MediaStore.Audio.Media]
+     * without requesting legacy/broad storage permissions (Play-Policy compliant).
+     */
+    private fun queryLocalMediaStoreAudio(): List<UsbAudioTrack> {
+        val result = mutableListOf<UsbAudioTrack>()
+        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.MIME_TYPE,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.DATE_MODIFIED
+        )
+        runCatching {
+            contentResolver.query(
+                collection,
+                projection,
+                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                null,
+                "${MediaStore.Audio.Media.TITLE} ASC"
+            )?.use { cursor ->
+                val idIdx = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
+                val titleIdx = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
+                val artistIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
+                val albumIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+                val nameIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                val mimeIdx = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
+                val durIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
+                val sizeIdx = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
+                val modIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
+
+                while (cursor.moveToNext() && result.size < 250) {
+                    if (idIdx < 0) continue
+                    val id = cursor.getLong(idIdx)
+                    val contentUri = ContentUris.withAppendedId(collection, id)
+                    val displayName = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
+                    val mimeType = if (mimeIdx >= 0) cursor.getString(mimeIdx).orEmpty() else ""
+                    if (displayName.isBlank() || !isSupportedAudio(displayName, mimeType)) continue
+
+                    val (fallbackArtist, fallbackTitle) = parseFilenameTitleArtist(displayName)
+                    val rawTitle = if (titleIdx >= 0) cursor.getString(titleIdx)?.trim().orEmpty() else ""
+                    val rawArtist = if (artistIdx >= 0) cursor.getString(artistIdx)?.trim().orEmpty() else ""
+                    val rawAlbum = if (albumIdx >= 0) cursor.getString(albumIdx)?.trim().orEmpty() else ""
+
+                    val title = rawTitle.takeIf { it.isNotBlank() } ?: fallbackTitle
+                    val artist = rawArtist.takeIf { it.isNotBlank() && !it.equals("<unknown>", true) } ?: fallbackArtist
+                    val album = rawAlbum.takeIf { it.isNotBlank() && !it.equals("<unknown>", true) } ?: "Local Device"
+                    val durationMs = if (durIdx >= 0) cursor.getLong(durIdx).coerceAtLeast(0L) else 0L
+                    val sizeBytes = if (sizeIdx >= 0) cursor.getLong(sizeIdx).coerceAtLeast(0L) else 0L
+                    val modMs = if (modIdx >= 0) cursor.getLong(modIdx).coerceAtLeast(0L) * 1000L else 0L
+
+                    result.add(
+                        UsbAudioTrack(
+                            uriString = contentUri.toString(),
+                            title = title,
+                            artist = artist,
+                            album = album,
+                            displayName = displayName,
+                            folderKey = LOCAL_DEVICE_FOLDER_KEY,
+                            folderName = "Local Device",
+                            rootTreeUri = null,
+                            origin = MusicSourceOrigin.INTERNAL_STORAGE,
+                            mimeType = mimeType.ifBlank { inferMimeTypeFromName(displayName) },
+                            durationMs = durationMs,
+                            sizeBytes = sizeBytes,
+                            lastModifiedMs = modMs
+                        )
+                    )
+                }
+            }
+        }
+        return result
     }
 
     fun isUriReadable(uri: Uri): Boolean {
@@ -465,7 +559,13 @@ class UsbMusicLibraryRepository(
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_MEDIA_MOUNTED,
-                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> onStorageMounted()
+                    UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                        SmartReminderCoordinator.onVehicleConnectionEventAsync(
+                            context = appContext,
+                            connectionDetail = "USB device attached"
+                        )
+                        onStorageMounted()
+                    }
                     Intent.ACTION_MEDIA_EJECT,
                     Intent.ACTION_MEDIA_UNMOUNTED,
                     Intent.ACTION_MEDIA_REMOVED,
@@ -500,6 +600,7 @@ class UsbMusicLibraryRepository(
     }
 
     companion object {
+        private const val LOCAL_DEVICE_FOLDER_KEY = "autodeck::local_device_mediastore"
         private const val MAX_FOLDER_DEPTH = 5
         private const val MAX_SUBFOLDERS_PER_DIR = 60
         private const val MAX_TRACKS_PER_ROOT = 1200

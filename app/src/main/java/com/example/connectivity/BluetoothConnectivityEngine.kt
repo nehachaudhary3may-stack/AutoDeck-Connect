@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import com.example.reminders.SmartReminderCoordinator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,7 @@ class BluetoothConnectivityEngine(
     private val aclConnectedAddresses = mutableSetOf<String>()
     private val a2dpConnectedAddresses = mutableSetOf<String>()
     private val hfpConnectedAddresses = mutableSetOf<String>()
+    private val batteryLevels = mutableMapOf<String, Int>()
     private val discoveredMap = linkedMapOf<String, BluetoothDeviceItem>()
 
     private var lastConnectedAddress: String? = null
@@ -161,6 +163,7 @@ class BluetoothConnectivityEngine(
                         aclConnectedAddresses.remove(device.address)
                         a2dpConnectedAddresses.remove(device.address)
                         hfpConnectedAddresses.remove(device.address)
+                        batteryLevels.remove(device.address)
                         handlePotentialConnectionLoss(device)
                     }
                     refreshState()
@@ -210,6 +213,19 @@ class BluetoothConnectivityEngine(
 
                 ACTION_HEADSET_CLIENT_CALL_CHANGED -> {
                     parseHfpClientCallBroadcast(intent)
+                }
+
+                ACTION_BATTERY_LEVEL_CHANGED -> {
+                    val device = extractDevice(intent)
+                    val level = intent.getIntExtra(EXTRA_BATTERY_LEVEL, BATTERY_LEVEL_UNKNOWN)
+                    if (device != null) {
+                        if (level in 0..100) {
+                            batteryLevels[device.address] = level
+                        } else {
+                            batteryLevels.remove(device.address)
+                        }
+                        refreshState()
+                    }
                 }
             }
         }
@@ -601,6 +617,7 @@ class BluetoothConnectivityEngine(
             addAction(ACTION_A2DP_SINK_CONNECTION_STATE_CHANGED)
             addAction(ACTION_HEADSET_CLIENT_CONNECTION_STATE_CHANGED)
             addAction(ACTION_HEADSET_CLIENT_CALL_CHANGED)
+            addAction(ACTION_BATTERY_LEVEL_CHANGED)
         }
         ContextCompat.registerReceiver(
             context,
@@ -691,11 +708,19 @@ class BluetoothConnectivityEngine(
 
     @SuppressLint("MissingPermission")
     private fun recordConnectedDevice(device: BluetoothDevice) {
+        val isNewConnection = lastConnectedAddress != device.address
         lastConnectedAddress = device.address
-        lastConnectedName = if (hasConnectPermission()) {
+        val displayName = if (hasConnectPermission()) {
             runCatching { device.name }.getOrNull().orEmpty().ifBlank { device.address }
         } else {
             device.address
+        }
+        lastConnectedName = displayName
+        if (isNewConnection) {
+            SmartReminderCoordinator.onVehicleConnectionEventAsync(
+                context = context.applicationContext,
+                connectionDetail = "Bluetooth connected: $displayName"
+            )
         }
     }
 
@@ -816,6 +841,11 @@ class BluetoothConnectivityEngine(
         val a2dp = addr in a2dpConnectedAddresses
         val hfp = addr in hfpConnectedAddresses
         val connected = a2dp || hfp || addr in aclConnectedAddresses
+        val battery = if (connected && hasConnectPermission()) {
+            resolveRealBatteryLevel(device, addr)
+        } else {
+            null
+        }
 
         return BluetoothDeviceItem(
             address = addr,
@@ -825,8 +855,27 @@ class BluetoothConnectivityEngine(
             isConnected = connected,
             isA2dpConnected = a2dp,
             isHfpConnected = hfp,
-            rssi = rssi
+            rssi = rssi,
+            batteryPercent = battery
         )
+    }
+
+    /**
+     * Reads real phone battery percentage (0..100) via cached broadcast or safe reflection on
+     * `BluetoothDevice.getBatteryLevel()`. Returns null whenever Android does not report a valid level.
+     */
+    private fun resolveRealBatteryLevel(device: BluetoothDevice, address: String): Int? {
+        batteryLevels[address]?.takeIf { it in 0..100 }?.let { return it }
+        val reflected = runCatching {
+            val method = device.javaClass.getMethod("getBatteryLevel")
+            method.invoke(device) as? Int
+        }.getOrNull()
+        return if (reflected != null && reflected in 0..100) {
+            batteryLevels[address] = reflected
+            reflected
+        } else {
+            null
+        }
     }
 
     private fun classifyDevice(btClass: BluetoothClass?): BluetoothDeviceKind {
@@ -848,6 +897,7 @@ class BluetoothConnectivityEngine(
         aclConnectedAddresses.clear()
         a2dpConnectedAddresses.clear()
         hfpConnectedAddresses.clear()
+        batteryLevels.clear()
     }
 
     private fun extractDevice(intent: Intent): BluetoothDevice? {
@@ -873,6 +923,11 @@ class BluetoothConnectivityEngine(
             "android.bluetooth.headsetclient.profile.action.AG_CALL_CHANGED"
         private const val EXTRA_HEADSET_CLIENT_CALL =
             "android.bluetooth.headsetclient.extra.CALL"
+        private const val ACTION_BATTERY_LEVEL_CHANGED =
+            "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+        private const val EXTRA_BATTERY_LEVEL =
+            "android.bluetooth.device.extra.BATTERY_LEVEL"
+        private const val BATTERY_LEVEL_UNKNOWN = -1
 
         private const val MAX_RECONNECT_ATTEMPTS = 3
         private const val RECONNECT_DELAY_MS = 3_500L

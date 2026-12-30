@@ -35,6 +35,9 @@ import com.example.media.MediaSessionBridge
 import com.example.media.MediaUiState
 import com.example.music.DemoMusicCatalog
 import com.example.music.DetectedUsbAudioVolume
+import com.example.music.MusicSourceFilter
+import com.example.music.MusicSourceOrigin
+import com.example.music.UsbAudioTrack
 import com.example.music.UsbMusicLibraryRepository
 import com.example.music.UsbMusicUiState
 import com.example.system.SystemStatusState
@@ -143,9 +146,37 @@ class MusicSourceSelectionTest {
     }
 
     @Test
-    fun sourceSelectionScreen_rendersTwoLargeVerticalPortraitCardsWithSimultaneousLiveStatus() {
+    fun sourceSelectionScreen_rendersThreeLargeVerticalPortraitCardsWithSimultaneousLiveStatus() {
         var usbClicks = 0
         var btClicks = 0
+        var localClicks = 0
+
+        val usbTrack = UsbAudioTrack(
+            uriString = "content://usb/track1.mp3",
+            title = "Roadtrip",
+            artist = "AutoDeck",
+            album = "Drive",
+            displayName = "track1.mp3",
+            folderKey = "usb_root",
+            folderName = "Music",
+            rootTreeUri = "content://usb_root",
+            origin = MusicSourceOrigin.USB_DRIVE,
+            mimeType = "audio/mpeg",
+            durationMs = 180_000L
+        )
+        val localTrack = UsbAudioTrack(
+            uriString = "content://media/external/audio/media/42",
+            title = "City Rain",
+            artist = "Creta Sounds",
+            album = "Local",
+            displayName = "city_rain.mp3",
+            folderKey = "autodeck::local_device_mediastore",
+            folderName = "Local Device",
+            rootTreeUri = null,
+            origin = MusicSourceOrigin.INTERNAL_STORAGE,
+            mimeType = "audio/mpeg",
+            durationMs = 200_000L
+        )
 
         val usbStateBoth = UsbMusicUiState(
             detectedVolumes = listOf(
@@ -156,8 +187,14 @@ class MusicSourceSelectionTest {
                     isMounted = true,
                     isAlreadyLinked = true
                 )
-            )
+            ),
+            allTracks = listOf(usbTrack, localTrack),
+            sourceFilter = MusicSourceFilter.ALL
         )
+        assertEquals(2, usbStateBoth.filteredTracks.size)
+        assertEquals(listOf(usbTrack), usbStateBoth.copy(sourceFilter = MusicSourceFilter.USB_DRIVE).filteredTracks)
+        assertEquals(listOf(localTrack), usbStateBoth.copy(sourceFilter = MusicSourceFilter.LOCAL_DEVICE).filteredTracks)
+
         val btStateConnected = BluetoothConnectivityState(
             isSupported = true,
             isEnabled = true,
@@ -183,6 +220,7 @@ class MusicSourceSelectionTest {
                         externalMediaState = btMediaPlaying,
                         onSelectUsb = { usbClicks++ },
                         onSelectBluetooth = { btClicks++ },
+                        onSelectLocalDevice = { localClicks++ },
                         onBack = {}
                     )
                 }
@@ -192,32 +230,41 @@ class MusicSourceSelectionTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("music_source_selection_screen").assertIsDisplayed()
 
-        // Verify BOTH large cards exist side-by-side and have strict vertical portrait proportions (height > width)
+        // Verify ALL THREE large cards exist side-by-side with strict vertical portrait proportions (height > width)
         val usbBounds = composeTestRule.onNodeWithTag("music_source_card_usb").assertIsDisplayed().getBoundsInRoot()
         val btBounds = composeTestRule.onNodeWithTag("music_source_card_bluetooth").assertIsDisplayed().getBoundsInRoot()
+        val localBounds = composeTestRule.onNodeWithTag("music_source_card_local").assertIsDisplayed().getBoundsInRoot()
 
         val usbWidth = usbBounds.right - usbBounds.left
         val usbHeight = usbBounds.bottom - usbBounds.top
         val btWidth = btBounds.right - btBounds.left
         val btHeight = btBounds.bottom - btBounds.top
+        val localWidth = localBounds.right - localBounds.left
+        val localHeight = localBounds.bottom - localBounds.top
 
         assertTrue("USB card must be a vertical portrait card (height > width)", usbHeight > usbWidth)
         assertTrue("Bluetooth card must be a vertical portrait card (height > width)", btHeight > btWidth)
+        assertTrue("Local Device card must be a vertical portrait card (height > width)", localHeight > localWidth)
         assertTrue("USB card should appear to the left of Bluetooth card", usbBounds.right < btBounds.left)
+        assertTrue("Bluetooth card should appear to the left of Local Device card", btBounds.right < localBounds.left)
 
-        // Verify labels & simultaneous live status on both cards
+        // Verify labels & simultaneous live status on all 3 cards
         composeTestRule.onNodeWithText("USB / Pendrive").assertIsDisplayed()
         composeTestRule.onNodeWithText("Bluetooth").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Local Device").assertIsDisplayed()
         composeTestRule.onNodeWithText("USB Connected • SanDisk Cruzer").assertIsDisplayed()
         composeTestRule.onNodeWithText("Connected • Pixel 9 Pro").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1 Device Tracks").assertIsDisplayed()
         composeTestRule.onNodeWithText("Blinding Lights — The Weeknd").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("music_source_card_usb").performClick()
         composeTestRule.onNodeWithTag("music_source_card_bluetooth").performClick()
+        composeTestRule.onNodeWithTag("music_source_card_local").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(1, usbClicks)
         assertEquals(1, btClicks)
+        assertEquals(1, localClicks)
     }
 
     @Test
@@ -365,7 +412,8 @@ class MusicSourceSelectionTest {
                                 },
                                 onOpenUsbMusicPlayer = {
                                     navController.navigate(ROUTE_USB_MUSIC) { launchSingleTop = true }
-                                }
+                                },
+                                primaryWidgetMode = com.example.widgets.ClockMusicSlotMode.MUSIC
                             )
                         }
 

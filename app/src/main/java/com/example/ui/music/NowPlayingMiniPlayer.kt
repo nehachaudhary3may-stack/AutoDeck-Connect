@@ -23,10 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -162,10 +159,27 @@ fun NowPlayingMiniPlayerBar(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                                 .testTag("mini_player_demo_badge")
                         )
+                    } else {
+                        val isLocal = track.origin == com.example.music.MusicSourceOrigin.INTERNAL_STORAGE ||
+                            track.origin == com.example.music.MusicSourceOrigin.SINGLE_FILE
+                        Text(
+                            text = stringResource(
+                                if (isLocal) R.string.music_mini_local_badge else R.string.music_mini_usb_badge
+                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accent,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(palette.accent.copy(alpha = 0.14f))
+                                .border(1.dp, palette.accent.copy(alpha = 0.40f), RoundedCornerShape(5.dp))
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                                .testTag("mini_player_source_badge")
+                        )
                     }
                 }
                 Text(
-                    text = track.artist,
+                    text = if (track.album.isNotBlank()) "${track.artist} • ${track.album}" else track.artist,
                     style = MaterialTheme.typography.labelSmall,
                     color = palette.textSecondary,
                     maxLines = 1,
@@ -190,7 +204,7 @@ fun NowPlayingMiniPlayerBar(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                imageVector = if (playback.isPlaying) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
                 contentDescription = stringResource(R.string.cd_play_pause),
                 tint = palette.onAccent,
                 modifier = Modifier.size(20.dp)
@@ -209,7 +223,7 @@ fun NowPlayingMiniPlayerBar(
                 .testTag("mini_player_next")
         ) {
             Icon(
-                imageVector = Icons.Rounded.SkipNext,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.skipNext(),
                 contentDescription = stringResource(R.string.cd_next_track),
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(22.dp)

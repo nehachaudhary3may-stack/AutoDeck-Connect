@@ -21,26 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.BluetoothAudio
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.BluetoothSearching
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.LinkOff
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.SettingsBluetooth
-import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -309,10 +291,10 @@ private fun BluetoothControlSummaryCard(
                     ) {
                         Icon(
                             imageVector = when {
-                                !btState.isEnabled -> Icons.Rounded.BluetoothDisabled
-                                btState.connectedDevice != null -> Icons.Rounded.BluetoothConnected
-                                btState.isScanning -> Icons.Rounded.BluetoothSearching
-                                else -> Icons.Rounded.Bluetooth
+                                !btState.isEnabled -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
+                                btState.connectedDevice != null -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true)
+                                btState.isScanning -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
+                                else -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
                             },
                             contentDescription = stringResource(R.string.cd_bluetooth_status),
                             tint = if (btState.isEnabled) palette.accent else palette.textSecondary,
@@ -368,12 +350,12 @@ private fun BluetoothControlSummaryCard(
                     ProfileStatusPill(
                         label = stringResource(R.string.connectivity_profile_hfp),
                         active = dev.isHfpConnected,
-                        icon = Icons.Rounded.Call
+                        icon = AutoDeckKiaVehicleMediaGlyphs.phone()
                     )
                     ProfileStatusPill(
                         label = stringResource(R.string.connectivity_profile_a2dp),
                         active = dev.isA2dpConnected,
-                        icon = Icons.Rounded.BluetoothAudio
+                        icon = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = dev.isA2dpConnected)
                     )
                 }
             }
@@ -408,7 +390,7 @@ private fun BluetoothControlSummaryCard(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.connectivity_bt_stop_scan), maxLines = 1)
                     } else {
-                        Icon(Icons.Rounded.BluetoothSearching, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.connectivity_bt_scan), maxLines = 1)
                     }
@@ -427,7 +409,7 @@ private fun BluetoothControlSummaryCard(
                         .testTag("bt_open_system_settings_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SettingsBluetooth,
+                        imageVector = AutoDeckKiaNavGlyphs.settings(),
                         contentDescription = stringResource(R.string.connectivity_bt_system),
                         tint = palette.iconPrimary,
                         modifier = Modifier.size(18.dp)
@@ -495,7 +477,7 @@ private fun ReconnectStatusBanner(
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.WarningAmber,
+                    imageVector = AutoDeckKiaNavGlyphs.warning(),
                     contentDescription = null,
                     tint = Color(0xFFFFB74D),
                     modifier = Modifier.size(22.dp)
@@ -539,7 +521,7 @@ private fun ReconnectStatusBanner(
                             onReconnectNow(targetAddr)
                         }
                     ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.accent)
+                        Icon(AutoDeckKiaNavGlyphs.refresh(), contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.accent)
                         Spacer(Modifier.width(4.dp))
                         Text(stringResource(R.string.connectivity_bt_reconnect_now), color = palette.accent)
                     }
@@ -605,10 +587,10 @@ fun BluetoothA2dpMusicCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val headerIcon = when (sourceType) {
-                        ExternalAudioSourceType.ANDROID_AUTO -> Icons.Rounded.DirectionsCar
-                        ExternalAudioSourceType.APPLE_CARPLAY -> Icons.Rounded.Smartphone
-                        ExternalAudioSourceType.BLUETOOTH_AUDIO -> Icons.Rounded.BluetoothAudio
-                        ExternalAudioSourceType.NONE -> Icons.Rounded.BluetoothAudio
+                        ExternalAudioSourceType.ANDROID_AUTO -> AutoDeckKiaVehicleMediaGlyphs.car()
+                        ExternalAudioSourceType.APPLE_CARPLAY -> AutoDeckKiaVehicleMediaGlyphs.smartphone()
+                        ExternalAudioSourceType.BLUETOOTH_AUDIO -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true)
+                        ExternalAudioSourceType.NONE -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
                     }
                     Icon(
                         imageVector = headerIcon,
@@ -757,7 +739,7 @@ fun BluetoothA2dpMusicCard(
                         .testTag("bt_music_prev_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FastRewind,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.fastRewind(),
                         contentDescription = stringResource(R.string.cd_previous_track),
                         tint = if (hasAudioSource) palette.iconPrimary else palette.textSecondary.copy(alpha = 0.38f),
                         modifier = Modifier.size(32.dp)
@@ -783,7 +765,7 @@ fun BluetoothA2dpMusicCard(
                         .testTag("bt_music_play_pause_button")
                 ) {
                     Icon(
-                        imageVector = if (showPlayingIcon) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = if (showPlayingIcon) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
                         contentDescription = stringResource(R.string.cd_play_pause),
                         modifier = Modifier.size(32.dp)
                     )
@@ -801,7 +783,7 @@ fun BluetoothA2dpMusicCard(
                         .testTag("bt_music_next_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FastForward,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.fastForward(),
                         contentDescription = stringResource(R.string.cd_next_track),
                         tint = if (hasAudioSource) palette.iconPrimary else palette.textSecondary.copy(alpha = 0.38f),
                         modifier = Modifier.size(32.dp)
@@ -838,7 +820,7 @@ private fun BluetoothDevicesListColumn(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Bluetooth,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false),
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(44.dp)
@@ -1020,7 +1002,7 @@ private fun PairedDeviceRow(
                     .minimumInteractiveComponentSize()
                     .testTag("bt_disconnect_${device.address}")
             ) {
-                Icon(Icons.Rounded.LinkOff, contentDescription = null, tint = palette.iconPrimary, modifier = Modifier.size(16.dp))
+                Icon(AutoDeckKiaVehicleMediaGlyphs.link(), contentDescription = null, tint = palette.iconPrimary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.connectivity_bt_disconnect), color = palette.textPrimary)
             }
@@ -1051,7 +1033,7 @@ private fun PairedDeviceRow(
                 .testTag("bt_forget_${device.address}")
         ) {
             Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
+                imageVector = AutoDeckKiaNavGlyphs.delete(),
                 contentDescription = stringResource(R.string.connectivity_bt_forget),
                 tint = palette.textSecondary
             )
@@ -1144,8 +1126,8 @@ private fun ProfileStatusPill(
 }
 
 private fun deviceIconFor(kind: BluetoothDeviceKind) = when (kind) {
-    BluetoothDeviceKind.PHONE -> Icons.Rounded.Smartphone
-    BluetoothDeviceKind.AUDIO -> Icons.Rounded.Headphones
-    BluetoothDeviceKind.CAR_AUDIO -> Icons.Rounded.DirectionsCar
-    BluetoothDeviceKind.OTHER -> Icons.Rounded.Bluetooth
+    BluetoothDeviceKind.PHONE -> AutoDeckKiaVehicleMediaGlyphs.smartphone()
+    BluetoothDeviceKind.AUDIO -> AutoDeckKiaVehicleMediaGlyphs.headphones()
+    BluetoothDeviceKind.CAR_AUDIO -> AutoDeckKiaVehicleMediaGlyphs.car()
+    BluetoothDeviceKind.OTHER -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
 }

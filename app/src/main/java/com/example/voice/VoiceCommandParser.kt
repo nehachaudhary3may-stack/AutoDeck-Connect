@@ -35,7 +35,8 @@ object VoiceCommandParser {
     fun parse(
         candidates: List<String>,
         confidences: FloatArray? = null,
-        languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG
+        languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG,
+        customizerConfig: VoiceCommandCustomizerConfig = VoiceCommandCustomizerConfig()
     ): VoiceParseResult {
         val cleanedCandidates = candidates
             .mapIndexedNotNull { idx, raw ->
@@ -52,13 +53,23 @@ object VoiceCommandParser {
         val primaryTranscript = cleanedCandidates.first().second
 
         var lowConfidenceCandidate: Pair<String, Float>? = null
+        var disabledCandidate: Pair<VoiceCommand, String>? = null
 
         for ((index, rawText) in cleanedCandidates) {
             val confidence = confidences?.getOrNull(index) ?: UNKNOWN_CONFIDENCE
             val normalized = normalize(rawText)
             if (normalized.isEmpty()) continue
 
-            val matched = grammar.matchPhrase(normalized) ?: continue
+            val customDef = customizerConfig.findCommandForCustomPhrase(normalized)
+            val matched = customDef?.command ?: grammar.matchPhrase(normalized) ?: continue
+
+            val commandId = customDef?.id ?: VoiceCommandCatalog.idFor(matched)
+            if (commandId != null && !customizerConfig.isEnabled(commandId)) {
+                if (disabledCandidate == null) {
+                    disabledCandidate = matched to rawText
+                }
+                continue
+            }
 
             val hasExplicitConfidence = confidence >= 0f
             if (hasExplicitConfidence && confidence < MIN_EXECUTABLE_CONFIDENCE) {
@@ -80,6 +91,13 @@ object VoiceCommandParser {
             )
         }
 
+        if (disabledCandidate != null) {
+            return VoiceParseResult.Disabled(
+                command = disabledCandidate.first,
+                bestTranscript = disabledCandidate.second
+            )
+        }
+
         if (lowConfidenceCandidate != null) {
             return VoiceParseResult.Uncertain(
                 bestTranscript = lowConfidenceCandidate.first,
@@ -96,23 +114,46 @@ object VoiceCommandParser {
             .replace(Regex("[^a-z0-9\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
-        return stripped
+        val withoutWake = stripped
             .removePrefix("please ")
             .removePrefix("hey creta ")
             .removePrefix("ok creta ")
             .removePrefix("okay creta ")
             .removePrefix("creta ")
             .removePrefix("hey autodeck ")
-            .removePrefix("autodeck ")
+            .let { if (it == "autodeck settings") it else it.removePrefix("autodeck ") }
             .removePrefix("can you ")
             .removePrefix("could you ")
             .trim()
+        return withoutWake
     }
 
-    fun allGrammarPhrases(languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG): Set<String> {
+    fun allGrammarPhrases(
+        languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG,
+        customizerConfig: VoiceCommandCustomizerConfig = VoiceCommandCustomizerConfig()
+    ): Set<String> {
         val resolvedLang = VoiceLanguageRegistry.resolve(languageTag)
         val grammar = grammars[resolvedLang.baseLanguageCode] ?: EnglishVoiceGrammar
-        return grammar.allPhrases()
+        if (customizerConfig.entries.isEmpty()) {
+            return grammar.allPhrases()
+        }
+        val active = linkedSetOf<String>()
+        for (phrase in grammar.allPhrases()) {
+            val matched = grammar.matchPhrase(normalize(phrase))
+            val id = matched?.let { VoiceCommandCatalog.idFor(it) }
+            if (id == null || customizerConfig.isEnabled(id)) {
+                active.add(phrase)
+            }
+        }
+        for (def in VoiceCommandCatalog.allDefinitions) {
+            if (customizerConfig.isEnabled(def.id)) {
+                customizerConfig.customPhrasesFor(def.id).forEach { custom ->
+                    val cleaned = normalize(custom)
+                    if (cleaned.isNotEmpty()) active.add(cleaned)
+                }
+            }
+        }
+        return active
     }
 
     private const val UNKNOWN_CONFIDENCE = -1f
@@ -191,6 +232,88 @@ private object EnglishVoiceGrammar : VoiceCommandGrammar {
         "show apps" to VoiceCommand.OpenApplications,
         "all apps" to VoiceCommand.OpenApplications,
         "all applications" to VoiceCommand.OpenApplications,
+
+        // APPLICATIONS — Bluetooth Audio
+        "open bluetooth" to VoiceCommand.OpenBluetooth,
+        "open bluetooth audio" to VoiceCommand.OpenBluetooth,
+        "bluetooth audio" to VoiceCommand.OpenBluetooth,
+        "bluetooth music" to VoiceCommand.OpenBluetooth,
+        "bluetooth" to VoiceCommand.OpenBluetooth,
+
+        // APPLICATIONS — Video Player
+        "open video player" to VoiceCommand.OpenVideoPlayer,
+        "open videos" to VoiceCommand.OpenVideoPlayer,
+        "open video" to VoiceCommand.OpenVideoPlayer,
+        "video player" to VoiceCommand.OpenVideoPlayer,
+        "videos" to VoiceCommand.OpenVideoPlayer,
+
+        // APPLICATIONS — Drive Mode
+        "open drive mode" to VoiceCommand.OpenDriveMode,
+        "start drive mode" to VoiceCommand.OpenDriveMode,
+        "drive mode" to VoiceCommand.OpenDriveMode,
+        "launch drive mode" to VoiceCommand.OpenDriveMode,
+
+        // VEHICLE CARE, DOCUMENTS & REMINDERS (Prompt 13)
+        "open vehicle care" to VoiceCommand.OpenVehicleCare,
+        "vehicle care" to VoiceCommand.OpenVehicleCare,
+        "open car care" to VoiceCommand.OpenVehicleCare,
+        "car care" to VoiceCommand.OpenVehicleCare,
+        "open document centre" to VoiceCommand.OpenVehicleCare,
+        "open document center" to VoiceCommand.OpenVehicleCare,
+        "check vehicle care" to VoiceCommand.OpenVehicleCare,
+
+        "check document expiry" to VoiceCommand.CheckDocumentExpiry,
+        "check document expiry dates" to VoiceCommand.CheckDocumentExpiry,
+        "check documents" to VoiceCommand.CheckDocumentExpiry,
+        "check expiry dates" to VoiceCommand.CheckDocumentExpiry,
+        "document expiry" to VoiceCommand.CheckDocumentExpiry,
+        "check puc" to VoiceCommand.CheckDocumentExpiry,
+        "check insurance" to VoiceCommand.CheckDocumentExpiry,
+        "puc expiry" to VoiceCommand.CheckDocumentExpiry,
+        "insurance expiry" to VoiceCommand.CheckDocumentExpiry,
+        "when does insurance expire" to VoiceCommand.CheckDocumentExpiry,
+        "when does puc expire" to VoiceCommand.CheckDocumentExpiry,
+
+        "read vehicle reminders" to VoiceCommand.ReadVehicleReminders,
+        "read important vehicle reminders" to VoiceCommand.ReadVehicleReminders,
+        "read reminders" to VoiceCommand.ReadVehicleReminders,
+        "check reminders" to VoiceCommand.ReadVehicleReminders,
+        "vehicle reminders" to VoiceCommand.ReadVehicleReminders,
+        "what are my reminders" to VoiceCommand.ReadVehicleReminders,
+        "maintenance reminders" to VoiceCommand.ReadVehicleReminders,
+
+        // CONNECTIVITY, PARKING CENTRE & WIDGET DASHBOARD
+        "open connectivity" to VoiceCommand.OpenConnectivity,
+        "open connectivity settings" to VoiceCommand.OpenConnectivity,
+        "connectivity settings" to VoiceCommand.OpenConnectivity,
+        "connectivity centre" to VoiceCommand.OpenConnectivity,
+        "connectivity center" to VoiceCommand.OpenConnectivity,
+        "open wifi settings" to VoiceCommand.OpenConnectivity,
+        "wifi settings" to VoiceCommand.OpenConnectivity,
+
+        "open parking" to VoiceCommand.OpenParkingCentre,
+        "open parking centre" to VoiceCommand.OpenParkingCentre,
+        "open parking center" to VoiceCommand.OpenParkingCentre,
+        "parking centre" to VoiceCommand.OpenParkingCentre,
+        "parking center" to VoiceCommand.OpenParkingCentre,
+        "reverse camera" to VoiceCommand.OpenParkingCentre,
+
+        "open widgets" to VoiceCommand.OpenWidgetDashboard,
+        "open widget dashboard" to VoiceCommand.OpenWidgetDashboard,
+        "widget dashboard" to VoiceCommand.OpenWidgetDashboard,
+        "widgets" to VoiceCommand.OpenWidgetDashboard,
+
+        "open knowledge centre" to VoiceCommand.OpenKnowledgeCentre,
+        "open knowledge center" to VoiceCommand.OpenKnowledgeCentre,
+        "knowledge centre" to VoiceCommand.OpenKnowledgeCentre,
+        "knowledge center" to VoiceCommand.OpenKnowledgeCentre,
+        "open offline assistant" to VoiceCommand.OpenKnowledgeCentre,
+        "offline assistant" to VoiceCommand.OpenKnowledgeCentre,
+        "open help" to VoiceCommand.OpenKnowledgeCentre,
+        "help guide" to VoiceCommand.OpenKnowledgeCentre,
+        "car guide" to VoiceCommand.OpenKnowledgeCentre,
+        "maintenance guide" to VoiceCommand.OpenKnowledgeCentre,
+        "emergency help" to VoiceCommand.OpenKnowledgeCentre,
 
         // MUSIC TRANSPORT
         "play music" to VoiceCommand.PlayMusic,
@@ -293,6 +416,10 @@ private object EnglishVoiceGrammar : VoiceCommandGrammar {
         "nevermind" to VoiceCommand.ExitVoiceAssistant
     )
 
+    private val DYNAMIC_APP_STOP_WORDS = setOf(
+        "it", "that", "this", "up", "door", "window", "something", "app", "nothing", "anything"
+    )
+
     override fun matchPhrase(normalizedPhrase: String): VoiceCommand? {
         exactPhraseMap[normalizedPhrase]?.let { return it }
 
@@ -301,6 +428,24 @@ private object EnglishVoiceGrammar : VoiceCommandGrammar {
             .replace(Regex("\\s+"), " ")
             .trim()
         exactPhraseMap[withoutArticles]?.let { return it }
+
+        // Dynamic installed application launch ("open <app name>", "launch <app name>")
+        val launchPrefixes = listOf("open ", "launch ", "start ")
+        for (prefix in launchPrefixes) {
+            if (normalizedPhrase.startsWith(prefix)) {
+                val targetName = normalizedPhrase
+                    .removePrefix(prefix)
+                    .replace(Regex("\\b(the|my|app)\\b"), " ")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                if (targetName.length >= 2 &&
+                    targetName !in DYNAMIC_APP_STOP_WORDS &&
+                    !targetName.startsWith("youtube")
+                ) {
+                    return VoiceCommand.OpenAppByName(targetName)
+                }
+            }
+        }
 
         return null
     }

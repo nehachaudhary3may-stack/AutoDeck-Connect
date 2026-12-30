@@ -50,10 +50,17 @@ object CretaWakeWordMatcher {
 
     /**
      * Stage-B constrained Vosk command grammar JSON derived directly from [VoiceCommandParser]
-     * so every supported AutoDeck voice command is recognized cleanly offline.
+     * so every supported AutoDeck voice command (plus optional installed app launch phrases)
+     * is recognized cleanly offline.
      */
-    fun buildCommandGrammarJson(languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG): String {
-        val phrases = VoiceCommandParser.allGrammarPhrases(languageTag) + UNKNOWN_TOKEN
+    fun buildCommandGrammarJson(
+        languageTag: String = VoiceLanguageRegistry.DEFAULT_LANGUAGE_TAG,
+        extraCommandPhrases: Collection<String> = emptySet(),
+        customizerConfig: VoiceCommandCustomizerConfig = VoiceCommandCustomizerConfig()
+    ): String {
+        val phrases = VoiceCommandParser.allGrammarPhrases(languageTag, customizerConfig) +
+            extraCommandPhrases.map { it.trim().lowercase(Locale.ROOT) }.filter { it.isNotBlank() } +
+            UNKNOWN_TOKEN
         return buildGrammarJson(phrases)
     }
 

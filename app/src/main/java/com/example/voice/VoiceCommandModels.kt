@@ -85,6 +85,39 @@ sealed interface VoiceCommand {
     data object OpenApplications : VoiceCommand {
         override val canonicalLabel = "Open Applications"
     }
+    data object OpenBluetooth : VoiceCommand {
+        override val canonicalLabel = "Open Bluetooth"
+    }
+    data object OpenVideoPlayer : VoiceCommand {
+        override val canonicalLabel = "Open Video Player"
+    }
+    data object OpenDriveMode : VoiceCommand {
+        override val canonicalLabel = "Open Drive Mode"
+    }
+    data object OpenVehicleCare : VoiceCommand {
+        override val canonicalLabel = "Open Vehicle Care"
+    }
+    data object CheckDocumentExpiry : VoiceCommand {
+        override val canonicalLabel = "Check Document Expiry"
+    }
+    data object ReadVehicleReminders : VoiceCommand {
+        override val canonicalLabel = "Read Vehicle Reminders"
+    }
+    data object OpenConnectivity : VoiceCommand {
+        override val canonicalLabel = "Open Connectivity Settings"
+    }
+    data object OpenParkingCentre : VoiceCommand {
+        override val canonicalLabel = "Open Parking Centre"
+    }
+    data object OpenWidgetDashboard : VoiceCommand {
+        override val canonicalLabel = "Open Widget Dashboard"
+    }
+    data object OpenKnowledgeCentre : VoiceCommand {
+        override val canonicalLabel = "Open Knowledge Centre"
+    }
+    data class OpenAppByName(val spokenAppName: String) : VoiceCommand {
+        override val canonicalLabel = "Open $spokenAppName"
+    }
 
     // MUSIC
     data object PlayMusic : VoiceCommand {
@@ -139,6 +172,11 @@ sealed interface VoiceParseResult {
         val confidence: Float,
         val requiresConfirmation: Boolean,
         val isSafetyConfirmation: Boolean
+    ) : VoiceParseResult
+
+    data class Disabled(
+        val command: VoiceCommand,
+        val bestTranscript: String
     ) : VoiceParseResult
 
     data class Uncertain(

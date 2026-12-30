@@ -26,8 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SkipNext
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -347,7 +346,7 @@ fun WelcomeVideoOverlay(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.Rounded.SkipNext,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.skipNext(),
                     contentDescription = stringResource(R.string.cd_skip_welcome),
                     modifier = Modifier.size(20.dp)
                 )

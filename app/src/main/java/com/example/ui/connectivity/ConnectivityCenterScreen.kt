@@ -21,15 +21,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.History
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +51,7 @@ import com.example.R
 import com.example.connectivity.ActiveCallState
 import com.example.connectivity.BluetoothConnectivityState
 import com.example.connectivity.ConnectivitySection
+import com.example.connectivity.ConnectivityTransportSummary
 import com.example.connectivity.ContactsUiState
 import com.example.connectivity.PhoneContact
 import com.example.connectivity.RecentCallEntry
@@ -65,9 +59,11 @@ import com.example.connectivity.RecentCallsUiState
 import com.example.media.MediaUiState
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
+import com.example.ui.components.LocalAutoDeckSosTrigger
 import com.example.ui.components.OemHomeTileEmblem
 import com.example.ui.components.OemHorizontalAccentDivider
 import com.example.ui.components.OemPanelCard
+import com.example.ui.components.OemSosHeaderButton
 import com.example.ui.components.OemVerticalHairline
 import com.example.ui.theme.LocalAutoDeckTheme
 import com.example.ui.theme.ThemeDecorativeBackground
@@ -121,7 +117,13 @@ fun ConnectivityCenterScreen(
     onRequestCallLogPermission: () -> Unit,
     onRefreshRecents: () -> Unit,
     onCallRecentEntry: (RecentCallEntry) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    transportSummary: ConnectivityTransportSummary = ConnectivityTransportSummary(),
+    onToggleWifiClick: () -> Unit = {},
+    onOpenHotspotClick: () -> Unit = {},
+    onOpenAndroidAutoClick: () -> Unit = {},
+    onOpenAppleCarPlayClick: () -> Unit = {},
+    onOpenDeviceManager: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
@@ -152,7 +154,8 @@ fun ConnectivityCenterScreen(
             ConnectivityHeaderBar(
                 systemStatus = systemStatus,
                 btState = btState,
-                onBack = onBack
+                onBack = onBack,
+                onOpenDeviceManager = onOpenDeviceManager
             )
 
             OemHorizontalAccentDivider()
@@ -170,12 +173,18 @@ fun ConnectivityCenterScreen(
                         when (activeSection) {
                             ConnectivitySection.DASHBOARD -> {
                                 ConnectivityDashboardView(
+                                    systemStatus = systemStatus,
                                     btState = btState,
+                                    transportSummary = transportSummary,
                                     mediaState = mediaState,
                                     contactsState = contactsState,
                                     recentCallsState = recentCallsState,
                                     isWideLayout = isWide,
                                     onSelectSection = { activeSection = it },
+                                    onToggleWifiClick = onToggleWifiClick,
+                                    onOpenHotspotClick = onOpenHotspotClick,
+                                    onOpenAndroidAutoClick = onOpenAndroidAutoClick,
+                                    onOpenAppleCarPlayClick = onOpenAppleCarPlayClick,
                                     onMediaPlayPause = onMediaPlayPause,
                                     onMediaPrevious = onMediaPrevious,
                                     onMediaNext = onMediaNext,
@@ -293,7 +302,8 @@ fun ConnectivityCenterScreen(
 private fun ConnectivityHeaderBar(
     systemStatus: SystemStatusState,
     btState: BluetoothConnectivityState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenDeviceManager: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
@@ -322,7 +332,7 @@ private fun ConnectivityHeaderBar(
                     .testTag("connectivity_back_button")
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                     contentDescription = stringResource(R.string.cd_back),
                     tint = palette.iconPrimary
                 )
@@ -366,9 +376,9 @@ private fun ConnectivityHeaderBar(
             ) {
                 Icon(
                     imageVector = when {
-                        !btState.isEnabled -> Icons.Rounded.BluetoothDisabled
-                        isConnected -> Icons.Rounded.BluetoothConnected
-                        else -> Icons.Rounded.Bluetooth
+                        !btState.isEnabled -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
+                        isConnected -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true)
+                        else -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
                     },
                     contentDescription = null,
                     tint = pillColor,
@@ -388,6 +398,37 @@ private fun ConnectivityHeaderBar(
                 )
             }
 
+            if (onOpenDeviceManager != null) {
+                Row(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(palette.panelElevated.copy(alpha = 0.72f))
+                        .border(1.dp, palette.borderSubtle, RoundedCornerShape(999.dp))
+                        .clickable {
+                            playUiClick()
+                            onOpenDeviceManager()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .testTag("connectivity_device_manager_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
+                        contentDescription = "Open Smart Device Manager",
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Devices",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.textPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+
             OemVerticalHairline(height = 22.dp)
 
             Text(
@@ -398,6 +439,15 @@ private fun ConnectivityHeaderBar(
                 ),
                 color = palette.textPrimary
             )
+
+            LocalAutoDeckSosTrigger.current?.let { onSos ->
+                OemSosHeaderButton(
+                    onClick = onSos,
+                    showLabel = true,
+                    isCompact = true,
+                    testTag = "connectivity_sos_button"
+                )
+            }
         }
     }
 }
@@ -421,11 +471,11 @@ private fun ConnectivityNavRail(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val items = listOf(
-                Triple(ConnectivitySection.DASHBOARD, R.string.connectivity_tab_overview, Icons.Rounded.Dashboard),
-                Triple(ConnectivitySection.BLUETOOTH, R.string.connectivity_tab_bluetooth, Icons.Rounded.Bluetooth),
-                Triple(ConnectivitySection.PHONE, R.string.connectivity_tab_phone, Icons.Rounded.Call),
-                Triple(ConnectivitySection.CONTACTS, R.string.connectivity_tab_contacts, Icons.Rounded.Contacts),
-                Triple(ConnectivitySection.RECENT_CALLS, R.string.connectivity_tab_recents, Icons.Rounded.History)
+                Triple(ConnectivitySection.DASHBOARD, R.string.connectivity_tab_overview, AutoDeckKiaNavGlyphs.gridApps(filled = activeSection == ConnectivitySection.DASHBOARD)),
+                Triple(ConnectivitySection.BLUETOOTH, R.string.connectivity_tab_bluetooth, AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = activeSection == ConnectivitySection.BLUETOOTH)),
+                Triple(ConnectivitySection.PHONE, R.string.connectivity_tab_phone, AutoDeckKiaVehicleMediaGlyphs.phone(filled = activeSection == ConnectivitySection.PHONE)),
+                Triple(ConnectivitySection.CONTACTS, R.string.connectivity_tab_contacts, AutoDeckKiaVehicleMediaGlyphs.contacts(filled = activeSection == ConnectivitySection.CONTACTS)),
+                Triple(ConnectivitySection.RECENT_CALLS, R.string.connectivity_tab_recents, AutoDeckKiaNavGlyphs.history())
             )
             items.forEach { (section, labelRes, icon) ->
                 val selected = activeSection == section
@@ -477,11 +527,11 @@ private fun ConnectivityCompactTabs(
 ) {
     val palette = LocalAutoDeckTheme.current
     val items = listOf(
-        Triple(ConnectivitySection.DASHBOARD, R.string.connectivity_tab_overview, Icons.Rounded.Dashboard),
-        Triple(ConnectivitySection.BLUETOOTH, R.string.connectivity_tab_bluetooth, Icons.Rounded.Bluetooth),
-        Triple(ConnectivitySection.PHONE, R.string.connectivity_tab_phone, Icons.Rounded.Call),
-        Triple(ConnectivitySection.CONTACTS, R.string.connectivity_tab_contacts, Icons.Rounded.Contacts),
-        Triple(ConnectivitySection.RECENT_CALLS, R.string.connectivity_tab_recents, Icons.Rounded.History)
+        Triple(ConnectivitySection.DASHBOARD, R.string.connectivity_tab_overview, AutoDeckKiaNavGlyphs.gridApps(filled = activeSection == ConnectivitySection.DASHBOARD)),
+        Triple(ConnectivitySection.BLUETOOTH, R.string.connectivity_tab_bluetooth, AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = activeSection == ConnectivitySection.BLUETOOTH)),
+        Triple(ConnectivitySection.PHONE, R.string.connectivity_tab_phone, AutoDeckKiaVehicleMediaGlyphs.phone(filled = activeSection == ConnectivitySection.PHONE)),
+        Triple(ConnectivitySection.CONTACTS, R.string.connectivity_tab_contacts, AutoDeckKiaVehicleMediaGlyphs.contacts(filled = activeSection == ConnectivitySection.CONTACTS)),
+        Triple(ConnectivitySection.RECENT_CALLS, R.string.connectivity_tab_recents, AutoDeckKiaNavGlyphs.history())
     )
     Row(
         modifier = Modifier
@@ -524,12 +574,18 @@ private fun ConnectivityCompactTabs(
  */
 @Composable
 private fun ConnectivityDashboardView(
+    systemStatus: SystemStatusState,
     btState: BluetoothConnectivityState,
+    transportSummary: ConnectivityTransportSummary,
     mediaState: MediaUiState,
     contactsState: ContactsUiState,
     recentCallsState: RecentCallsUiState,
     isWideLayout: Boolean,
     onSelectSection: (ConnectivitySection) -> Unit,
+    onToggleWifiClick: () -> Unit,
+    onOpenHotspotClick: () -> Unit,
+    onOpenAndroidAutoClick: () -> Unit,
+    onOpenAppleCarPlayClick: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaPrevious: () -> Unit,
     onMediaNext: () -> Unit,
@@ -561,20 +617,32 @@ private fun ConnectivityDashboardView(
         modifier = Modifier
             .fillMaxSize()
             .testTag("connectivity_dashboard_pane"),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // Live genuine statuses & controls for Wi-Fi, Hotspot, USB, Android Auto, CarPlay & Phone
+        ConnectivityTransportStrip(
+            systemStatus = systemStatus,
+            btState = btState,
+            transportSummary = transportSummary,
+            onToggleWifiClick = onToggleWifiClick,
+            onOpenHotspotClick = onOpenHotspotClick,
+            onOpenAndroidAutoClick = onOpenAndroidAutoClick,
+            onOpenAppleCarPlayClick = onOpenAppleCarPlayClick,
+            onOpenBluetoothTab = { onSelectSection(ConnectivitySection.BLUETOOTH) }
+        )
+
         // 4 Prominent Connectivity Dashboard Shortcuts in exact required order:
         // Bluetooth | Phone | Contacts | Recent Calls
         Row(
             modifier = Modifier
-                .weight(if (isWideLayout) 0.56f else 0.52f)
+                .weight(0.54f)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             ConnectivityShortcutCard(
                 title = stringResource(R.string.connectivity_tab_bluetooth),
                 subtitle = bluetoothSub,
-                icon = if (btState.connectedDevice != null) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
+                icon = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = btState.connectedDevice != null),
                 isHighlighted = btState.connectedDevice != null,
                 testTag = "connectivity_shortcut_bluetooth",
                 onClick = { onSelectSection(ConnectivitySection.BLUETOOTH) },
@@ -586,7 +654,7 @@ private fun ConnectivityDashboardView(
             ConnectivityShortcutCard(
                 title = stringResource(R.string.connectivity_tab_phone),
                 subtitle = phoneSub,
-                icon = Icons.Rounded.Call,
+                icon = AutoDeckKiaVehicleMediaGlyphs.phone(filled = btState.isHfpActive),
                 isHighlighted = btState.isHfpActive,
                 testTag = "connectivity_shortcut_phone",
                 onClick = { onSelectSection(ConnectivitySection.PHONE) },
@@ -598,7 +666,7 @@ private fun ConnectivityDashboardView(
             ConnectivityShortcutCard(
                 title = stringResource(R.string.connectivity_tab_contacts),
                 subtitle = contactsSub,
-                icon = Icons.Rounded.Contacts,
+                icon = AutoDeckKiaVehicleMediaGlyphs.contacts(),
                 isHighlighted = false,
                 testTag = "connectivity_shortcut_contacts",
                 onClick = { onSelectSection(ConnectivitySection.CONTACTS) },
@@ -610,7 +678,7 @@ private fun ConnectivityDashboardView(
             ConnectivityShortcutCard(
                 title = stringResource(R.string.connectivity_tab_recents),
                 subtitle = recentsSub,
-                icon = Icons.Rounded.History,
+                icon = AutoDeckKiaNavGlyphs.history(),
                 isHighlighted = false,
                 testTag = "connectivity_shortcut_recent_calls",
                 onClick = { onSelectSection(ConnectivitySection.RECENT_CALLS) },
@@ -620,18 +688,35 @@ private fun ConnectivityDashboardView(
             )
         }
 
-        // Integrated Live Bluetooth A2DP Music Player Card
-        BluetoothA2dpMusicCard(
-            btState = btState,
-            mediaState = mediaState,
-            onPlayPause = onMediaPlayPause,
-            onPrevious = onMediaPrevious,
-            onNext = onMediaNext,
-            onConfigureMediaAccess = onConfigureMediaAccess,
+        // Bottom Row: Connected Phone Details (on wide screens) + Live Bluetooth A2DP Music Player Card
+        Row(
             modifier = Modifier
-                .weight(if (isWideLayout) 0.44f else 0.48f)
-                .fillMaxWidth()
-        )
+                .weight(0.46f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (isWideLayout) {
+                ConnectedPhoneSummaryCard(
+                    btState = btState,
+                    systemStatus = systemStatus,
+                    onManageBluetooth = { onSelectSection(ConnectivitySection.BLUETOOTH) },
+                    modifier = Modifier
+                        .width(260.dp)
+                        .fillMaxHeight()
+                )
+            }
+            BluetoothA2dpMusicCard(
+                btState = btState,
+                mediaState = mediaState,
+                onPlayPause = onMediaPlayPause,
+                onPrevious = onMediaPrevious,
+                onNext = onMediaNext,
+                onConfigureMediaAccess = onConfigureMediaAccess,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
     }
 }
 

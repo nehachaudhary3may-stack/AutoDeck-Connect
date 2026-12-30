@@ -15,7 +15,8 @@ data class VolumeUiState(
     val volumePercent: Int = 50,
     val currentIndex: Int = 7,
     val maxIndex: Int = 15,
-    val isMuted: Boolean = false
+    val isMuted: Boolean = false,
+    val isVolumeFixed: Boolean = false
 )
 
 /**
@@ -206,11 +207,13 @@ class MediaVolumeController(private val context: Context) {
             } else {
                 ((current * 100f) / max).roundToInt().coerceIn(0, 100)
             }
+            val fixed = runCatching { manager.isVolumeFixed }.getOrDefault(false)
             VolumeUiState(
                 volumePercent = percent,
                 currentIndex = current,
                 maxIndex = max,
-                isMuted = muted
+                isMuted = muted,
+                isVolumeFixed = fixed
             )
         } catch (_: Throwable) {
             VolumeUiState()

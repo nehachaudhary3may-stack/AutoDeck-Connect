@@ -8,13 +8,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Speed
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -159,7 +154,10 @@ private fun Page2VerticalOemCard(
     val isHighlighted = (tileId == HomePage2TileId.AUDIO_EQUALIZER && isEqualizerActive) ||
         (tileId == HomePage2TileId.CRETA_VOICE && isVoiceListening)
 
-    val useInstalledAppIcon = tileId != HomePage2TileId.VIDEO_PLAYER && installedApp?.icon != null
+    val useInstalledAppIcon =
+        tileId != HomePage2TileId.VIDEO_PLAYER &&
+            tileId != HomePage2TileId.GOOGLE_MAPS &&
+            installedApp?.icon != null
     OemShortcutTileCard(
         title = title,
         subLabel = subLabel,
@@ -196,8 +194,7 @@ private fun resolveSubLabel(
     isEqualizerActive: Boolean,
     isVoiceListening: Boolean
 ): String? = when (tileId) {
-    HomePage2TileId.GOOGLE_MAPS -> installedApp?.label
-        ?.takeIf { it.isNotBlank() && !it.equals(title, ignoreCase = true) }
+    HomePage2TileId.GOOGLE_MAPS -> null
     HomePage2TileId.VIDEO_PLAYER -> null
     HomePage2TileId.AUDIO_EQUALIZER -> if (isEqualizerActive) {
         stringResource(R.string.page2_badge_active)
@@ -222,10 +219,10 @@ private fun titleResFor(tileId: HomePage2TileId): Int = when (tileId) {
 }
 
 private fun vectorIconFor(tileId: HomePage2TileId): ImageVector = when (tileId) {
-    HomePage2TileId.GOOGLE_MAPS -> Icons.Rounded.Map
-    HomePage2TileId.COMPASS -> Icons.Rounded.Explore
-    HomePage2TileId.AUDIO_EQUALIZER -> Icons.Rounded.GraphicEq
-    HomePage2TileId.CRETA_VOICE -> Icons.Rounded.Mic
-    HomePage2TileId.TRIP_COMPUTER -> Icons.Rounded.Speed
-    HomePage2TileId.VIDEO_PLAYER -> Icons.Rounded.OndemandVideo
+    HomePage2TileId.GOOGLE_MAPS -> AutoDeckKiaNavGlyphs.map()
+    HomePage2TileId.COMPASS -> AutoDeckKiaNavGlyphs.compass()
+    HomePage2TileId.AUDIO_EQUALIZER -> AutoDeckKiaVehicleMediaGlyphs.equalizer()
+    HomePage2TileId.CRETA_VOICE -> AutoDeckKiaVehicleMediaGlyphs.mic()
+    HomePage2TileId.TRIP_COMPUTER -> AutoDeckKiaNavGlyphs.trip()
+    HomePage2TileId.VIDEO_PLAYER -> AutoDeckKiaVehicleMediaGlyphs.video()
 }

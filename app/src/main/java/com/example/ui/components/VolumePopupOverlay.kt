@@ -19,10 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -127,11 +124,9 @@ fun VolumePopupOverlay(
                     ) {
                         val icon = when {
                             volumeState.isMuted || volumeState.volumePercent == 0 ->
-                                Icons.AutoMirrored.Rounded.VolumeOff
-                            volumeState.volumePercent < 45 ->
-                                Icons.AutoMirrored.Rounded.VolumeDown
+                                AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
                             else ->
-                                Icons.AutoMirrored.Rounded.VolumeUp
+                                AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
                         }
                         Icon(
                             imageVector = icon,

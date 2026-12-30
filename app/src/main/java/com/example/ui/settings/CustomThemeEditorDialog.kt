@@ -23,14 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -188,7 +182,7 @@ fun CustomThemeEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Palette,
+                            imageVector = AutoDeckKiaNavGlyphs.palette(),
                             contentDescription = null,
                             tint = activeTheme.accent,
                             modifier = Modifier.size(24.dp)
@@ -210,7 +204,7 @@ fun CustomThemeEditorDialog(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("custom_theme_reset_button")
                         ) {
-                            Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(AutoDeckKiaNavGlyphs.restore(), contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.theme_custom_reset))
                         }
@@ -222,7 +216,7 @@ fun CustomThemeEditorDialog(
                             modifier = Modifier.minimumInteractiveComponentSize()
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                imageVector = AutoDeckKiaNavGlyphs.close(),
                                 contentDescription = stringResource(R.string.theme_action_cancel),
                                 tint = activeTheme.textSecondary
                             )
@@ -392,7 +386,7 @@ fun CustomThemeEditorDialog(
                                         ) {
                                             if (isChosen) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Check,
+                                                    imageVector = AutoDeckKiaNavGlyphs.check(),
                                                     contentDescription = null,
                                                     tint = AutoDeckThemeEngine.bestOnColor(swatch),
                                                     modifier = Modifier.size(16.dp)
@@ -417,7 +411,7 @@ fun CustomThemeEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.WarningAmber,
+                                    imageVector = AutoDeckKiaNavGlyphs.warning(),
                                     contentDescription = null,
                                     tint = activeTheme.warningAmber,
                                     modifier = Modifier.size(20.dp)
@@ -437,7 +431,7 @@ fun CustomThemeEditorDialog(
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = activeTheme.textPrimary),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Icon(AutoDeckKiaNavGlyphs.sparkles(), contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(stringResource(R.string.theme_custom_autofix))
                                 }
@@ -500,7 +494,7 @@ fun CustomThemeEditorDialog(
                             .minimumInteractiveComponentSize()
                             .testTag("custom_theme_apply_button")
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AutoDeckKiaNavGlyphs.check(), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.theme_action_apply))
                     }
@@ -689,7 +683,7 @@ fun LiveThemeMiniPreview(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Notifications,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.bell(muted = false),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(16.dp)

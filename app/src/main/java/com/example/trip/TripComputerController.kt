@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import com.example.journey.JourneyJournalMath
+import com.example.journey.JourneyRoutePoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +36,9 @@ data class TripTelemetryState(
     val elapsedMs: Long = 0L,
     val altitudeMeters: Double? = null,
     val accuracyMeters: Float? = null,
-    val hasGpsFix: Boolean = false
+    val hasGpsFix: Boolean = false,
+    val startedAtEpochMs: Long? = null,
+    val routePoints: List<JourneyRoutePoint> = emptyList()
 )
 
 object TripComputerMath {
@@ -42,6 +46,8 @@ object TripComputerMath {
     const val MAX_TRUSTED_ACCURACY_METERS = 35f
     const val MIN_SEGMENT_DISTANCE_METERS = 3f
     const val MAX_SEGMENT_DISTANCE_METERS = 500f
+    const val MIN_ROUTE_POINT_SPACING_METERS = 10f
+    const val MAX_LIVE_ROUTE_POINTS = 500
 
     fun metersPerSecondToKmh(speedMps: Float): Float {
         if (!speedMps.isFinite() || speedMps <= 0f) return 0f
@@ -93,6 +99,7 @@ class TripComputerController(
 
     private var isRegistered = false
     private var lastFixLocation: Location? = null
+    private var lastRoutePointLocation: Location? = null
     private var accumulatedElapsedMs = 0L
     private var activeSegmentStartElapsedMs: Long? = null
 
@@ -188,13 +195,16 @@ class TripComputerController(
     fun resetTrip() {
         accumulatedElapsedMs = 0L
         lastFixLocation = null
+        lastRoutePointLocation = null
         activeSegmentStartElapsedMs = if (_state.value.isTracking) SystemClock.elapsedRealtime() else null
         _state.value = _state.value.copy(
             currentSpeedKmh = 0f,
             maxSpeedKmh = 0f,
             averageSpeedKmh = 0f,
             distanceKm = 0f,
-            elapsedMs = 0L
+            elapsedMs = 0L,
+            startedAtEpochMs = null,
+            routePoints = emptyList()
         )
     }
 
@@ -269,8 +279,13 @@ class TripComputerController(
 
         var updatedDistanceKm = cur.distanceKm
         var updatedMaxSpeed = cur.maxSpeedKmh
+        var updatedStartedAt = cur.startedAtEpochMs
+        var updatedRoutePoints = cur.routePoints
 
         if (cur.isTracking) {
+            if (updatedStartedAt == null) {
+                updatedStartedAt = System.currentTimeMillis()
+            }
             val prev = lastFixLocation
             if (prev != null) {
                 val segmentMeters = prev.distanceTo(location)
@@ -280,6 +295,25 @@ class TripComputerController(
             }
             if (accuracy <= TripComputerMath.MAX_TRUSTED_ACCURACY_METERS) {
                 lastFixLocation = location
+                val prevRouteLoc = lastRoutePointLocation
+                val shouldAppendPoint = prevRouteLoc == null ||
+                    prevRouteLoc.distanceTo(location) >= TripComputerMath.MIN_ROUTE_POINT_SPACING_METERS
+                if (shouldAppendPoint) {
+                    val point = JourneyRoutePoint(
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        timestampEpochMs = if (location.time > 0L) location.time else System.currentTimeMillis(),
+                        speedKmh = speedKmh,
+                        altitudeMeters = if (location.hasAltitude()) location.altitude else null
+                    )
+                    val appended = updatedRoutePoints + point
+                    updatedRoutePoints = if (appended.size > TripComputerMath.MAX_LIVE_ROUTE_POINTS) {
+                        JourneyJournalMath.decimateRoutePoints(appended, TripComputerMath.MAX_LIVE_ROUTE_POINTS)
+                    } else {
+                        appended
+                    }
+                    lastRoutePointLocation = location
+                }
             }
             if (speedKmh > updatedMaxSpeed) {
                 updatedMaxSpeed = speedKmh
@@ -300,7 +334,9 @@ class TripComputerController(
             elapsedMs = totalElapsed,
             altitudeMeters = altitude,
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else null,
-            hasGpsFix = true
+            hasGpsFix = true,
+            startedAtEpochMs = updatedStartedAt,
+            routePoints = updatedRoutePoints
         )
     }
 }

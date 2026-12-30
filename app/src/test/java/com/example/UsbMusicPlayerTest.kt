@@ -1008,7 +1008,8 @@ class UsbMusicPlayerTest {
                                 usbMusicPlayback = musicState.playback,
                                 onOpenUsbMusicPlayer = {
                                     navController.navigate(ROUTE_USB_MUSIC) { launchSingleTop = true }
-                                }
+                                },
+                                primaryWidgetMode = com.example.widgets.ClockMusicSlotMode.MUSIC
                             )
                         }
 

@@ -33,16 +33,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.BluetoothConnected
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CallEnd
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhoneInTalk
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -126,7 +118,7 @@ fun IncomingCallOverlay(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PhoneInTalk,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.phone(filled = true),
                     contentDescription = null,
                     tint = Color(0xFF4CD97B),
                     modifier = Modifier.size(20.dp)
@@ -158,7 +150,7 @@ fun IncomingCallOverlay(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier.height(34.dp)
                 ) {
-                    Icon(Icons.Rounded.CallEnd, contentDescription = stringResource(R.string.connectivity_call_end), modifier = Modifier.size(16.dp))
+                    Icon(AutoDeckKiaVehicleMediaGlyphs.callEnd(), contentDescription = stringResource(R.string.connectivity_call_end), modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -231,7 +223,7 @@ fun IncomingCallOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.BluetoothConnected,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true),
                                     contentDescription = null,
                                     tint = palette.accent,
                                     modifier = Modifier.size(16.dp)
@@ -261,7 +253,7 @@ fun IncomingCallOverlay(
                                         .testTag("active_call_minimize_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        imageVector = AutoDeckKiaNavGlyphs.chevronDown(),
                                         contentDescription = null,
                                         tint = palette.iconPrimary,
                                         modifier = Modifier.size(18.dp)
@@ -305,7 +297,7 @@ fun IncomingCallOverlay(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Person,
+                                        imageVector = AutoDeckKiaNavGlyphs.person(),
                                         contentDescription = null,
                                         tint = palette.iconPrimary,
                                         modifier = Modifier.size(40.dp)
@@ -381,7 +373,7 @@ fun IncomingCallOverlay(
                                         .height(72.dp)
                                         .testTag("incoming_call_decline_button")
                                 ) {
-                                    Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(28.dp))
+                                    Icon(AutoDeckKiaVehicleMediaGlyphs.callEnd(), contentDescription = null, modifier = Modifier.size(28.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         text = stringResource(R.string.connectivity_call_decline),
@@ -404,7 +396,7 @@ fun IncomingCallOverlay(
                                         .height(72.dp)
                                         .testTag("incoming_call_answer_button")
                                 ) {
-                                    Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(28.dp))
+                                    Icon(AutoDeckKiaVehicleMediaGlyphs.phone(filled = true), contentDescription = null, modifier = Modifier.size(28.dp))
                                     Spacer(Modifier.width(10.dp))
                                     Text(
                                         text = stringResource(R.string.connectivity_call_answer),
@@ -440,7 +432,7 @@ fun IncomingCallOverlay(
                                         .testTag("active_call_mute_button")
                                 ) {
                                     Icon(
-                                        imageVector = if (callState.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                        imageVector = if (callState.isMuted) AutoDeckKiaVehicleMediaGlyphs.micOff() else AutoDeckKiaVehicleMediaGlyphs.mic(),
                                         contentDescription = null,
                                         tint = if (callState.isMuted) Color(0xFFFFB74D) else palette.iconPrimary,
                                         modifier = Modifier.size(24.dp)
@@ -480,7 +472,7 @@ fun IncomingCallOverlay(
                                         .testTag("active_call_speaker_button")
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
                                         contentDescription = null,
                                         tint = if (callState.isSpeakerOn) palette.accent else palette.iconPrimary,
                                         modifier = Modifier.size(24.dp)
@@ -508,7 +500,7 @@ fun IncomingCallOverlay(
                                         .height(66.dp)
                                         .testTag("active_call_end_button")
                                 ) {
-                                    Icon(Icons.Rounded.CallEnd, contentDescription = null, modifier = Modifier.size(26.dp))
+                                    Icon(AutoDeckKiaVehicleMediaGlyphs.callEnd(), contentDescription = null, modifier = Modifier.size(26.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = stringResource(R.string.connectivity_call_end),

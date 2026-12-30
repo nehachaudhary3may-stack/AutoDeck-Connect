@@ -1,20 +1,18 @@
 package com.example.ui.music
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,20 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Usb
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +31,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,33 +42,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.EqBackendKind
 import com.example.audio.EqualizerUiState
+import com.example.connectivity.BluetoothConnectivityState
 import com.example.media.MediaRepeatMode
-import com.example.music.MusicSourceOrigin
+import com.example.media.MediaUiState
 import com.example.music.UsbMusicPlaybackState
 import com.example.music.UsbMusicStore
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.VolumeUiState
-import com.example.ui.components.OemAlbumArtPlaceholder
 import com.example.ui.components.OemPanelCard
 import com.example.ui.theme.LocalAutoDeckTheme
 import kotlin.math.roundToInt
 
 /**
- * Left-hand Now Playing console of the native AutoDeck USB Music Player.
+ * Premium OEM-inspired Now Playing console for AutoDeck 2.0.
  *
- * Includes album art, title/artist/album, favourite toggle, seek bar with duration,
- * Shuffle / Previous / Play-Pause / Next / Repeat (Off, All, One), real media volume control,
- * and an honest AutoDeck Advanced Sound Studio status chip.
+ * Presents hero album artwork with ambient halo, song title, artist, album,
+ * explicit Playback Source Indicator (USB / Local Storage / Bluetooth / Demo),
+ * interactive seek bar, Shuffle, Previous, Play/Pause, Next, Repeat (Off/All/One),
+ * real system media volume control, and Advanced Sound Studio 2.0 DSP integration.
  */
 @Composable
 fun UsbMusicNowPlayingPane(
@@ -99,381 +88,695 @@ fun UsbMusicNowPlayingPane(
     onVolumePercentChange: (Int) -> Unit,
     onToggleVolumeMute: () -> Unit,
     onOpenSoundStudio: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    btState: BluetoothConnectivityState = BluetoothConnectivityState(),
+    externalMediaState: MediaUiState = MediaUiState(),
+    deckMode: MusicDeckMode = MusicDeckMode.LIBRARY,
+    onSelectDeckMode: (MusicDeckMode) -> Unit = {},
+    onExternalPlayPause: () -> Unit = {},
+    onExternalPrevious: () -> Unit = {},
+    onExternalNext: () -> Unit = {},
+    onExternalSeekTo: (Long) -> Unit = {},
+    onExternalToggleShuffle: () -> Unit = {},
+    onExternalCycleRepeat: () -> Unit = {},
+    onOpenBluetoothSettings: () -> Unit = {},
+    customization: MusicPlayerCustomization = MusicPlayerCustomization(),
+    onUpdateCustomization: (MusicPlayerCustomization) -> Unit = {},
+    onOpenVisualizer: (() -> Unit)? = null,
+    onQuickSelectPreset: ((com.example.audio.SoundPreset) -> Unit)? = null,
+    onQuickLoadCustomProfile: ((com.example.audio.CustomEqualizerProfile) -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
-    val track = playback.currentTrack
+
+    val presentation = resolveNowPlayingPresentation(
+        deckMode = deckMode,
+        playback = playback,
+        isFavourite = isFavourite,
+        btState = btState,
+        externalMediaState = externalMediaState,
+        usbPillLabel = stringResource(R.string.music_source_usb_pill),
+        localPillLabel = stringResource(R.string.music_source_local_pill),
+        btPillLabel = stringResource(R.string.music_source_bt_pill),
+        demoPillLabel = stringResource(R.string.music_source_demo_pill),
+        readyPillLabel = stringResource(R.string.music_source_ready_pill),
+        noTrackTitle = stringResource(R.string.music_no_track_selected),
+        selectSongHint = stringResource(R.string.music_select_song_hint),
+        unknownAlbumLabel = stringResource(R.string.music_unknown_album),
+        btStreamAlbumLabel = stringResource(R.string.music_bt_stream_album),
+        btConnectedWaitingLabel = stringResource(R.string.music_bt_connected_waiting),
+        btDisconnectedTitle = stringResource(R.string.music_bt_disconnected_title),
+        btDisconnectedHint = stringResource(R.string.music_bt_disconnected_hint),
+        androidAutoLabel = stringResource(R.string.bt_music_source_android_auto),
+        appleCarPlayLabel = stringResource(R.string.bt_music_source_apple_carplay)
+    )
+
+    val isBtDeck = presentation.deckMode == MusicDeckMode.BLUETOOTH
+    val activePlayPause = if (isBtDeck) onExternalPlayPause else onPlayPause
+    val activePrevious = if (isBtDeck) onExternalPrevious else onPrevious
+    val activeNext = if (isBtDeck) onExternalNext else onNext
+    val activeSeekTo = if (isBtDeck) onExternalSeekTo else onSeekTo
+    val activeToggleShuffle = if (isBtDeck) onExternalToggleShuffle else onToggleShuffle
+    val activeCycleRepeat = if (isBtDeck) onExternalCycleRepeat else onCycleRepeat
 
     var isScrubbing by remember { mutableStateOf(false) }
-    var scrubMs by remember { mutableFloatStateOf(playback.positionMs.toFloat()) }
+    var scrubMs by remember { mutableFloatStateOf(presentation.positionMs.toFloat()) }
+    var showDesignPicker by remember { mutableStateOf(false) }
+    var showQuickProfilePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(playback.positionMs, isScrubbing) {
+    LaunchedEffect(presentation.positionMs, isScrubbing, presentation.deckMode) {
         if (!isScrubbing) {
-            scrubMs = playback.positionMs.toFloat()
+            scrubMs = presentation.positionMs.toFloat()
         }
     }
 
     OemPanelCard(
-        cornerRadius = 20.dp,
+        cornerRadius = 22.dp,
         modifier = modifier
             .fillMaxHeight()
             .testTag("usb_music_now_playing_pane")
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Top: Artwork + Track Metadata + Favourite Toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(104.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, palette.borderSubtle, RoundedCornerShape(16.dp))
-                ) {
-                    AnimatedContent(
-                        targetState = playback.currentArtwork,
-                        transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(180)) },
-                        label = "usb_now_playing_art"
-                    ) { bitmap ->
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = stringResource(R.string.cd_album_art),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            OemAlbumArtPlaceholder()
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (track?.isDemoTrack == true) {
-                            Text(
-                                text = stringResource(R.string.music_demo_badge),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = palette.onAccent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(palette.accent)
-                                    .padding(horizontal = 6.dp, vertical = 1.dp)
-                                    .testTag("usb_now_playing_demo_badge")
-                            )
-                        } else if (track?.origin == MusicSourceOrigin.USB_DRIVE) {
-                            Icon(
-                                imageVector = Icons.Rounded.Usb,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Text(
-                            text = when {
-                                track?.isDemoTrack == true ->
-                                    stringResource(R.string.music_demo_now_playing_label, track.folderName)
-                                track != null -> track.folderName
-                                else -> stringResource(R.string.music_usb_badge)
-                            },
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            palette.accent.copy(alpha = if (presentation.isPlaying) 0.08f else 0.03f),
+                            palette.panelBottom.copy(alpha = 0.0f)
                         )
-                    }
-
-                    Text(
-                        text = track?.title ?: stringResource(R.string.music_no_track_selected),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = palette.textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("usb_now_playing_title")
                     )
-
-                    Text(
-                        text = track?.artist ?: stringResource(R.string.music_select_song_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("usb_now_playing_artist")
-                    )
-
-                    if (!track?.album.isNullOrBlank()) {
-                        Text(
-                            text = track!!.album,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary.copy(alpha = 0.80f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                if (track != null) {
-                    IconButton(
-                        onClick = {
-                            playUiClick()
-                            onToggleFavourite()
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("usb_now_playing_favourite_button")
-                    ) {
-                        Icon(
-                            imageVector = if (isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = stringResource(R.string.music_cd_favourite),
-                            tint = if (isFavourite) palette.accent else palette.textSecondary,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
-                }
-            }
-
-            // Middle: Seek Bar & Elapsed / Duration
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                val effectiveDuration = playback.durationMs.coerceAtLeast(1L)
-                val canSeek = track != null && playback.durationMs > 0L
-                val sliderValue = if (canSeek) {
-                    scrubMs.coerceIn(0f, effectiveDuration.toFloat())
-                } else {
-                    0f
-                }
-
-                Slider(
-                    value = sliderValue,
-                    onValueChange = { value ->
-                        if (canSeek) {
-                            isScrubbing = true
-                            scrubMs = value
-                        }
-                    },
-                    onValueChangeFinished = {
-                        if (canSeek) {
-                            isScrubbing = false
-                            onSeekTo(scrubMs.toLong())
-                        }
-                    },
-                    valueRange = 0f..effectiveDuration.toFloat(),
-                    enabled = canSeek,
-                    colors = SliderDefaults.colors(
-                        thumbColor = palette.accent,
-                        activeTrackColor = palette.accent,
-                        inactiveTrackColor = palette.borderSubtle
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("usb_music_seek_slider")
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = UsbMusicStore.formatDuration(sliderValue.toLong()),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = palette.textSecondary,
-                        modifier = Modifier.testTag("usb_music_elapsed_text")
-                    )
-                    Text(
-                        text = UsbMusicStore.formatDuration(playback.durationMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = palette.textSecondary,
-                        modifier = Modifier.testTag("usb_music_duration_text")
-                    )
-                }
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            val paneMaxWidth = maxWidth
+            val useHeroVerticalStage = maxHeight >= 455.dp
+            val heroArtSize = when {
+                maxHeight >= 590.dp -> minOf(paneMaxWidth * 0.38f, maxHeight * 0.25f).coerceIn(112.dp, 156.dp)
+                maxHeight >= 490.dp -> minOf(paneMaxWidth * 0.34f, maxHeight * 0.22f).coerceIn(96.dp, 132.dp)
+                else -> minOf(paneMaxWidth * 0.28f, maxHeight * 0.19f).coerceIn(76.dp, 108.dp)
             }
+            val compactArtSize = (maxHeight * 0.28f).coerceIn(68.dp, 100.dp)
 
-            // Transport Controls: Shuffle | Previous | Play/Pause | Next | Repeat
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                IconButton(
-                    onClick = {
-                        playUiClick()
-                        onToggleShuffle()
-                    },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("usb_music_shuffle_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shuffle,
-                        contentDescription = stringResource(R.string.cd_shuffle),
-                        tint = if (playback.shuffleEnabled) palette.accent else palette.textSecondary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        playUiClick()
-                        onPrevious()
-                    },
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(palette.buttonSurface)
-                        .border(1.dp, palette.borderSubtle, CircleShape)
-                        .testTag("usb_music_prev_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = stringResource(R.string.cd_previous_track),
-                        tint = palette.onButtonSurface,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(66.dp)
-                        .clip(CircleShape)
-                        .background(palette.accent)
-                        .clickable {
-                            playUiClick()
-                            onPlayPause()
-                        }
-                        .testTag("usb_music_play_pause_button"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = stringResource(R.string.cd_play_pause),
-                        tint = palette.onAccent,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        playUiClick()
-                        onNext()
-                    },
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(palette.buttonSurface)
-                        .border(1.dp, palette.borderSubtle, CircleShape)
-                        .testTag("usb_music_next_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = stringResource(R.string.cd_next_track),
-                        tint = palette.onButtonSurface,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        playUiClick()
-                        onCycleRepeat()
-                    },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("usb_music_repeat_button")
-                ) {
-                    val repeatIcon = if (playback.repeatMode == MediaRepeatMode.ONE) {
-                        Icons.Rounded.RepeatOne
-                    } else {
-                        Icons.Rounded.Repeat
-                    }
-                    Icon(
-                        imageVector = repeatIcon,
-                        contentDescription = stringResource(R.string.cd_repeat),
-                        tint = if (playback.repeatMode != MediaRepeatMode.OFF) {
-                            palette.accent
-                        } else {
-                            palette.textSecondary
-                        },
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-
-            // Bottom: Volume Slider + Honest Advanced Sound Studio Status Bar
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
+                // 1. Playback Source Indicator, Source Switch Pill & Music Design Studio Button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconButton(
-                        onClick = {
-                            playUiClick()
-                            onToggleVolumeMute()
-                        },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("usb_music_volume_mute_button")
-                    ) {
-                        Icon(
-                            imageVector = if (volumeState.isMuted || volumeState.volumePercent == 0) {
-                                Icons.AutoMirrored.Rounded.VolumeOff
-                            } else {
-                                Icons.AutoMirrored.Rounded.VolumeUp
-                            },
-                            contentDescription = stringResource(R.string.cd_volume_mute),
-                            tint = palette.iconPrimary,
-                            modifier = Modifier.size(22.dp)
+                    Box(modifier = Modifier.weight(1f)) {
+                        PlaybackSourceIndicatorBar(
+                            presentation = presentation,
+                            onToggleDeckMode = {
+                                val nextMode = if (deckMode == MusicDeckMode.BLUETOOTH) {
+                                    MusicDeckMode.LIBRARY
+                                } else {
+                                    MusicDeckMode.BLUETOOTH
+                                }
+                                onSelectDeckMode(nextMode)
+                            }
                         )
                     }
-
-                    Slider(
-                        value = volumeState.volumePercent.toFloat(),
-                        onValueChange = { onVolumePercentChange(it.roundToInt()) },
-                        valueRange = 0f..100f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent,
-                            inactiveTrackColor = palette.borderSubtle
-                        ),
+                    androidx.compose.material3.Surface(
+                        onClick = {
+                            playUiClick()
+                            showDesignPicker = true
+                        },
+                        shape = RoundedCornerShape(50),
+                        color = palette.accentContainer.copy(alpha = 0.72f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("usb_music_volume_slider")
-                    )
+                            .minimumInteractiveComponentSize()
+                            .testTag("music_design_studio_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = AutoDeckKiaNavGlyphs.palette(),
+                                contentDescription = stringResource(R.string.music_design_picker_title),
+                                tint = palette.accent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.music_design_picker_button),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.accent,
+                                maxLines = 1
+                            )
+                        }
+                    }
 
-                    Text(
-                        text = "${volumeState.volumePercent}%",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = palette.textSecondary,
-                        modifier = Modifier.width(38.dp)
+                    if (onOpenVisualizer != null) {
+                        androidx.compose.material3.Surface(
+                            onClick = {
+                                playUiClick()
+                                onOpenVisualizer()
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = palette.accentContainer.copy(alpha = 0.72f),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("music_now_playing_visualizer_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
+                                    contentDescription = stringResource(R.string.cd_visualizer_button),
+                                    tint = palette.accent,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.visualizer_short),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.accent,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. Hero Artwork + Metadata rendered via selected Music Player Studio design
+                if (presentation.isBluetoothDisconnected) {
+                    BluetoothDisconnectedHeroCard(
+                        onOpenBluetoothSettings = onOpenBluetoothSettings
+                    )
+                } else {
+                    val targetArtSize = if (useHeroVerticalStage) heroArtSize else compactArtSize
+                    MusicDesignHeroSection(
+                        presentation = presentation,
+                        customization = customization,
+                        artworkSize = targetArtSize,
+                        onToggleFavourite = {
+                            playUiClick()
+                            onToggleFavourite()
+                        }
                     )
                 }
 
-                // Honest AutoDeck Advanced Sound Studio Integration Chip
-                SoundStudioStatusChip(
-                    equalizerState = equalizerState,
-                    onClick = {
-                        playUiClick()
-                        onOpenSoundStudio()
+                // 3. Seekable Progress Bar & Tabular Timestamps
+                NowPlayingProgressSection(
+                    presentation = presentation,
+                    scrubMs = scrubMs,
+                    onScrubChange = { value ->
+                        isScrubbing = true
+                        scrubMs = value
+                    },
+                    onScrubFinish = {
+                        isScrubbing = false
+                        activeSeekTo(scrubMs.toLong())
                     }
+                )
+
+                // 4. Tactile OEM Transport Controls: Shuffle | Prev | Play/Pause | Next | Repeat
+                NowPlayingTransportRow(
+                    presentation = presentation,
+                    enabled = !presentation.isBluetoothDisconnected,
+                    onToggleShuffle = {
+                        playUiClick()
+                        activeToggleShuffle()
+                    },
+                    onPrevious = {
+                        playUiClick()
+                        activePrevious()
+                    },
+                    onPlayPause = {
+                        playUiClick()
+                        activePlayPause()
+                    },
+                    onNext = {
+                        playUiClick()
+                        activeNext()
+                    },
+                    onCycleRepeat = {
+                        playUiClick()
+                        activeCycleRepeat()
+                    }
+                )
+
+                // 5. Volume Slider + Sound Studio 2.0 DSP Chip
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                playUiClick()
+                                onToggleVolumeMute()
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("usb_music_volume_mute_button")
+                        ) {
+                            Icon(
+                                imageVector = if (volumeState.isMuted || volumeState.volumePercent == 0) {
+                                    AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
+                                } else {
+                                    AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
+                                },
+                                contentDescription = stringResource(R.string.cd_volume_mute),
+                                tint = palette.iconPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Slider(
+                            value = volumeState.volumePercent.toFloat(),
+                            onValueChange = { onVolumePercentChange(it.roundToInt()) },
+                            valueRange = 0f..100f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.accent,
+                                activeTrackColor = palette.accent,
+                                inactiveTrackColor = palette.borderSubtle
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(32.dp)
+                                .testTag("usb_music_volume_slider")
+                        )
+
+                        Text(
+                            text = "${volumeState.volumePercent}%",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = palette.textSecondary,
+                            modifier = Modifier.width(38.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            SoundStudioStatusChip(
+                                equalizerState = equalizerState,
+                                onClick = {
+                                    playUiClick()
+                                    onOpenSoundStudio()
+                                }
+                            )
+                        }
+                        if (onQuickSelectPreset != null) {
+                            androidx.compose.material3.Surface(
+                                onClick = {
+                                    playUiClick()
+                                    showQuickProfilePicker = true
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.accentContainer.copy(alpha = 0.65f),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, palette.accent.copy(alpha = 0.50f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("music_audio_profiles_quick_button")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.audio_profiles_button),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.accent,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDesignPicker) {
+        MusicPlayerDesignPickerDialog(
+            customization = customization,
+            onUpdateCustomization = onUpdateCustomization,
+            onDismiss = { showDesignPicker = false }
+        )
+    }
+
+    if (showQuickProfilePicker && onQuickSelectPreset != null) {
+        com.example.ui.equalizer.AudioProfileQuickPickerDialog(
+            uiState = equalizerState,
+            onSelectPreset = onQuickSelectPreset,
+            onLoadCustomProfile = { profile -> onQuickLoadCustomProfile?.invoke(profile) },
+            onOpenSoundStudio = onOpenSoundStudio,
+            onDismiss = { showQuickProfilePicker = false }
+        )
+    }
+}
+
+@Composable
+private fun TrackMetadataHeaderRow(
+    presentation: NowPlayingDeckPresentation,
+    onToggleFavourite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAutoDeckTheme.current
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = presentation.title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("usb_now_playing_title")
+            )
+
+            Text(
+                text = presentation.artist,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("usb_now_playing_artist")
+            )
+
+            if (presentation.album.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.disc(),
+                        contentDescription = null,
+                        tint = palette.accent.copy(alpha = 0.85f),
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = presentation.album,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textSecondary.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .testTag("usb_now_playing_album")
+                    )
+                    if (presentation.formatTag.isNotBlank()) {
+                        Text(
+                            text = presentation.formatTag,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.sp
+                            ),
+                            color = palette.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(palette.accent.copy(alpha = 0.14f))
+                                .border(
+                                    width = 0.8.dp,
+                                    color = palette.accent.copy(alpha = 0.40f),
+                                    shape = RoundedCornerShape(4.dp)
+                                )
+                                .padding(horizontal = 5.dp, vertical = 1.dp)
+                                .testTag("usb_now_playing_format_badge")
+                        )
+                    }
+                }
+            }
+        }
+
+        if (presentation.canFavourite) {
+            IconButton(
+                onClick = onToggleFavourite,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("usb_now_playing_favourite_button")
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaNavGlyphs.star(filled = presentation.isFavourite),
+                    contentDescription = stringResource(R.string.music_cd_favourite),
+                    tint = if (presentation.isFavourite) palette.accent else palette.textSecondary,
+                    modifier = Modifier.size(25.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingProgressSection(
+    presentation: NowPlayingDeckPresentation,
+    scrubMs: Float,
+    onScrubChange: (Float) -> Unit,
+    onScrubFinish: () -> Unit
+) {
+    val palette = LocalAutoDeckTheme.current
+    val effectiveDuration = presentation.durationMs.coerceAtLeast(1L)
+    val sliderValue = if (presentation.canSeek) {
+        scrubMs.coerceIn(0f, effectiveDuration.toFloat())
+    } else {
+        0f
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Slider(
+            value = sliderValue,
+            onValueChange = { value ->
+                if (presentation.canSeek) {
+                    onScrubChange(value)
+                }
+            },
+            onValueChangeFinished = {
+                if (presentation.canSeek) {
+                    onScrubFinish()
+                }
+            },
+            valueRange = 0f..effectiveDuration.toFloat(),
+            enabled = presentation.canSeek,
+            colors = SliderDefaults.colors(
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
+                inactiveTrackColor = palette.borderSubtle,
+                disabledThumbColor = palette.textSecondary.copy(alpha = 0.45f),
+                disabledActiveTrackColor = palette.accent.copy(alpha = 0.30f),
+                disabledInactiveTrackColor = palette.borderSubtle.copy(alpha = 0.65f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(34.dp)
+                .testTag("usb_music_seek_slider")
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = UsbMusicStore.formatDuration(sliderValue.toLong()),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = palette.textSecondary,
+                modifier = Modifier.testTag("usb_music_elapsed_text")
+            )
+            Text(
+                text = UsbMusicStore.formatDuration(presentation.durationMs),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = palette.textSecondary,
+                modifier = Modifier.testTag("usb_music_duration_text")
+            )
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingTransportRow(
+    presentation: NowPlayingDeckPresentation,
+    enabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit
+) {
+    val palette = LocalAutoDeckTheme.current
+    val playInteraction = remember { MutableInteractionSource() }
+    val playPressed by playInteraction.collectIsPressedAsState()
+    val playScale by animateFloatAsState(
+        targetValue = if (playPressed) 0.92f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "oem_play_pause_scale"
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        // Shuffle Button + Active Indicator Dot
+        Box(contentAlignment = Alignment.BottomCenter) {
+            IconButton(
+                onClick = onToggleShuffle,
+                enabled = enabled,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("usb_music_shuffle_button")
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.shuffle(active = presentation.shuffleEnabled),
+                    contentDescription = stringResource(R.string.cd_shuffle),
+                    tint = when {
+                        !enabled -> palette.textSecondary.copy(alpha = 0.45f)
+                        presentation.shuffleEnabled -> palette.accent
+                        else -> palette.textSecondary
+                    },
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            if (presentation.shuffleEnabled && enabled) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 4.dp)
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent)
+                )
+            }
+        }
+
+        // Previous Track
+        IconButton(
+            onClick = onPrevious,
+            enabled = enabled,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(palette.buttonSurface)
+                .border(1.dp, palette.borderSubtle, CircleShape)
+                .testTag("usb_music_prev_button")
+        ) {
+            Icon(
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.skipPrevious(),
+                contentDescription = stringResource(R.string.cd_previous_track),
+                tint = if (enabled) palette.onButtonSurface else palette.textSecondary.copy(alpha = 0.45f),
+                modifier = Modifier.size(27.dp)
+            )
+        }
+
+        // Hero Play / Pause Orb
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(64.dp)
+                .graphicsLayer {
+                    scaleX = playScale
+                    scaleY = playScale
+                }
+                .clip(CircleShape)
+                .background(
+                    if (enabled) palette.accent else palette.buttonSurface
+                )
+                .border(
+                    width = 1.5.dp,
+                    color = if (enabled) palette.onAccent.copy(alpha = 0.25f) else palette.borderSubtle,
+                    shape = CircleShape
+                )
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = playInteraction,
+                    indication = ripple(color = palette.onAccent.copy(alpha = 0.30f)),
+                    onClick = onPlayPause
+                )
+                .testTag("usb_music_play_pause_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (presentation.isPlaying) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
+                contentDescription = stringResource(R.string.cd_play_pause),
+                tint = if (enabled) palette.onAccent else palette.textSecondary.copy(alpha = 0.5f),
+                modifier = Modifier.size(34.dp)
+            )
+        }
+
+        // Next Track
+        IconButton(
+            onClick = onNext,
+            enabled = enabled,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(50.dp)
+                .clip(CircleShape)
+                .background(palette.buttonSurface)
+                .border(1.dp, palette.borderSubtle, CircleShape)
+                .testTag("usb_music_next_button")
+        ) {
+            Icon(
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.skipNext(),
+                contentDescription = stringResource(R.string.cd_next_track),
+                tint = if (enabled) palette.onButtonSurface else palette.textSecondary.copy(alpha = 0.45f),
+                modifier = Modifier.size(27.dp)
+            )
+        }
+
+        // Repeat Button + Mode Indicator (Off / All / One)
+        Box(contentAlignment = Alignment.BottomCenter) {
+            IconButton(
+                onClick = onCycleRepeat,
+                enabled = enabled,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("usb_music_repeat_button")
+            ) {
+                val repeatIcon = if (presentation.repeatMode == MediaRepeatMode.ONE) {
+                    AutoDeckKiaVehicleMediaGlyphs.repeatOne()
+                } else {
+                    AutoDeckKiaVehicleMediaGlyphs.repeat(active = presentation.repeatMode != MediaRepeatMode.OFF)
+                }
+                Icon(
+                    imageVector = repeatIcon,
+                    contentDescription = stringResource(R.string.cd_repeat),
+                    tint = when {
+                        !enabled -> palette.textSecondary.copy(alpha = 0.45f)
+                        presentation.repeatMode != MediaRepeatMode.OFF -> palette.accent
+                        else -> palette.textSecondary
+                    },
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            if (presentation.repeatMode != MediaRepeatMode.OFF && enabled) {
+                Text(
+                    text = if (presentation.repeatMode == MediaRepeatMode.ONE) {
+                        stringResource(R.string.music_repeat_one_badge)
+                    } else {
+                        stringResource(R.string.music_repeat_all_badge)
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.accent,
+                    modifier = Modifier.padding(bottom = 1.dp)
                 )
             }
         }
@@ -488,17 +791,18 @@ private fun SoundStudioStatusChip(
     val palette = LocalAutoDeckTheme.current
     val caps = equalizerState.capabilities
     val isAttached = equalizerState.isEngineAttached && equalizerState.config.masterEnabled
+    val activeProfileName = equalizerState.activeProfileDisplayName
     val statusText = when {
         caps.probed && !caps.hasAnySupportedEffect ->
             stringResource(R.string.music_sound_studio_unsupported)
         isAttached && caps.eqBackend == EqBackendKind.DYNAMICS_PROCESSING_10_BAND ->
-            stringResource(R.string.music_sound_studio_active_10band, equalizerState.config.selectedPreset.displayName)
+            stringResource(R.string.music_sound_studio_active_10band, activeProfileName)
         isAttached && caps.eqBackend == EqBackendKind.LEGACY_EQUALIZER ->
-            stringResource(R.string.music_sound_studio_active_bands, caps.supportedBandCount, equalizerState.config.selectedPreset.displayName)
+            stringResource(R.string.music_sound_studio_active_bands, caps.supportedBandCount, activeProfileName)
         isAttached ->
-            stringResource(R.string.music_sound_studio_active_basic)
+            "$activeProfileName • DSP Active"
         equalizerState.config.masterEnabled ->
-            stringResource(R.string.music_sound_studio_ready, equalizerState.config.selectedPreset.displayName)
+            stringResource(R.string.music_sound_studio_ready, activeProfileName)
         else ->
             stringResource(R.string.music_sound_studio_off)
     }
@@ -506,6 +810,7 @@ private fun SoundStudioStatusChip(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(12.dp))
             .background(
                 if (isAttached) palette.accent.copy(alpha = 0.16f) else palette.panelBottom
@@ -522,7 +827,7 @@ private fun SoundStudioStatusChip(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            imageVector = Icons.Rounded.GraphicEq,
+            imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
             contentDescription = null,
             tint = if (isAttached) palette.accent else palette.textSecondary,
             modifier = Modifier.size(18.dp)

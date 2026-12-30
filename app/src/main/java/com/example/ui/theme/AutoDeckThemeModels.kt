@@ -16,6 +16,24 @@ enum class AutoDeckThemeId(
     val subtitle: String,
     val isSpecialEdition: Boolean
 ) {
+    OBSIDIAN_COBALT(
+        key = "obsidian_cobalt",
+        displayName = "Obsidian Cobalt",
+        subtitle = "OEM obsidian dark cockpit & cobalt-blue accents",
+        isSpecialEdition = false
+    ),
+    WHITE_MODE(
+        key = "white_mode",
+        displayName = "White Mode",
+        subtitle = "Clean daytime white & light grey cabin",
+        isSpecialEdition = false
+    ),
+    VIOLET_MODE(
+        key = "violet_mode",
+        displayName = "Violet Mode",
+        subtitle = "Deep violet nighttime cockpit & lavender glow",
+        isSpecialEdition = false
+    ),
     ORIGINAL_PURPLE(
         key = "original_purple",
         displayName = "Original Purple",
@@ -144,6 +162,21 @@ enum class AutoDeckIconStyle(
         key = "spider_man",
         displayName = "Spider-Man-Inspired",
         subtitle = "Crimson & cobalt palette with subtle web geometry"
+    ),
+    OUTLINE_MINIMAL(
+        key = "outline_minimal",
+        displayName = "Minimal Outline",
+        subtitle = "Refined automotive line icons with uniform stroke"
+    ),
+    FILLED_SOLID(
+        key = "filled_solid",
+        displayName = "Filled Icons",
+        subtitle = "Bold filled automotive glyphs with crisp contrast"
+    ),
+    CUSTOM_UPLOADED(
+        key = "custom_uploaded",
+        displayName = "Custom Uploaded",
+        subtitle = "Uses your uploaded shortcut images when assigned"
     );
 
     companion object {
@@ -277,6 +310,9 @@ object AutoDeckThemeEngine {
      * automatic icon coordination is active.
      */
     fun recommendedIconStyleForTheme(themeId: AutoDeckThemeId): AutoDeckIconStyle = when (themeId) {
+        AutoDeckThemeId.OBSIDIAN_COBALT -> AutoDeckIconStyle.MINIMAL_MONOCHROME
+        AutoDeckThemeId.WHITE_MODE -> AutoDeckIconStyle.OUTLINE_MINIMAL
+        AutoDeckThemeId.VIOLET_MODE -> AutoDeckIconStyle.FILLED_SOLID
         AutoDeckThemeId.ORIGINAL_PURPLE -> AutoDeckIconStyle.ORIGINAL
         AutoDeckThemeId.GRAPHITE_BLACK -> AutoDeckIconStyle.MINIMAL_MONOCHROME
         AutoDeckThemeId.MIDNIGHT_BLUE -> AutoDeckIconStyle.MIDNIGHT_BLUE_WHITE
@@ -287,6 +323,33 @@ object AutoDeckThemeEngine {
         AutoDeckThemeId.CHRISTMAS,
         AutoDeckThemeId.HALLOWEEN -> AutoDeckIconStyle.FESTIVAL_THEMED
         AutoDeckThemeId.SPIDER_MAN -> AutoDeckIconStyle.SPIDER_MAN
+    }
+
+    /**
+     * One-tap Day/Night theme toggle between daytime White Mode and nighttime OEM Obsidian Cobalt
+     * (or caller-supplied preferred dark theme).
+     */
+    fun toggleDayNightTheme(
+        currentThemeId: AutoDeckThemeId,
+        preferredNightTheme: AutoDeckThemeId = AutoDeckThemeId.OBSIDIAN_COBALT,
+        preferredDayTheme: AutoDeckThemeId = AutoDeckThemeId.WHITE_MODE
+    ): AutoDeckThemeId {
+        val currentIsLight = resolvePalette(currentThemeId).isLightTheme
+        return if (currentIsLight) {
+            val safeNight = if (resolvePalette(preferredNightTheme).isLightTheme) {
+                AutoDeckThemeId.OBSIDIAN_COBALT
+            } else {
+                preferredNightTheme
+            }
+            safeNight
+        } else {
+            val safeDay = if (resolvePalette(preferredDayTheme).isLightTheme) {
+                preferredDayTheme
+            } else {
+                AutoDeckThemeId.WHITE_MODE
+            }
+            safeDay
+        }
     }
 
     /**
@@ -303,6 +366,9 @@ object AutoDeckThemeEngine {
         themeId: AutoDeckThemeId,
         customColors: CustomThemeColors = CustomThemeColors()
     ): AutoDeckPalette = when (themeId) {
+        AutoDeckThemeId.OBSIDIAN_COBALT -> obsidianCobaltPalette()
+        AutoDeckThemeId.WHITE_MODE -> whiteModePalette()
+        AutoDeckThemeId.VIOLET_MODE -> violetModePalette()
         AutoDeckThemeId.ORIGINAL_PURPLE -> originalPurplePalette()
         AutoDeckThemeId.GRAPHITE_BLACK -> graphiteBlackPalette()
         AutoDeckThemeId.MIDNIGHT_BLUE -> midnightBluePalette()
@@ -314,6 +380,135 @@ object AutoDeckThemeEngine {
         AutoDeckThemeId.HALLOWEEN -> halloweenPalette()
         AutoDeckThemeId.SPIDER_MAN -> spiderManPalette()
     }
+
+    /**
+     * Premium OEM Hyundai/Kia-inspired Obsidian Dark theme with restrained cobalt-blue accents,
+     * matte layered surfaces, and crisp readability in night-driving cabins.
+     */
+    private fun obsidianCobaltPalette() = AutoDeckPalette(
+        id = AutoDeckThemeId.OBSIDIAN_COBALT,
+        isLightTheme = false,
+        decorativeStyle = ThemeDecorativeStyle.NONE,
+        backgroundTop = Color(0xFF0B0E14),
+        backgroundBottom = Color(0xFF07090D),
+        panelTop = Color(0xFF141923),
+        panelMid = Color(0xFF11161F),
+        panelBottom = Color(0xFF0E121A),
+        panelElevated = Color(0xFF1A2230),
+        albumPlaceholderBg = Color(0xFF161D29),
+        bottomBarSurface = Color(0xFF090C11),
+        textPrimary = Color(0xFFF3F6FB),
+        textSecondary = Color(0xFF98A6BD),
+        iconPrimary = Color(0xFFEBF1FA),
+        iconSubtle = Color(0xFFAAB8CE),
+        accent = Color(0xFF3B82F6),
+        accentSoft = Color(0xFF60A5FA),
+        accentContainer = Color(0xFF15294A),
+        onAccent = Color(0xFFFFFFFF),
+        buttonSurface = Color(0xFF18202D),
+        onButtonSurface = Color(0xFFF3F6FB),
+        notificationPanelBg = Color(0xFF0E131B),
+        notificationCardBg = Color(0xFF161D29),
+        notificationTextPrimary = Color(0xFFF3F6FB),
+        notificationTextSecondary = Color(0xFF98A6BD),
+        borderSubtle = Color(0x22CBD5E1),
+        dividerMuted = Color(0x2E60A5FA),
+        dividerGlowCenter = Color(0x523B82F6),
+        sliderTrackBg = Color(0xFF06080C),
+        sliderInactive = Color(0x3D98A6BD),
+        statusGreen = Color(0xFF34D399),
+        warningAmber = Color(0xFFFBBF24),
+        errorCoral = Color(0xFFF87171),
+        decorativePrimary = Color(0xFF3B82F6),
+        decorativeSecondary = Color(0xFF60A5FA),
+        ambientTintOverlay = Color(0x18070B12)
+    )
+
+    /**
+     * Minimal daytime White Mode: clean white backdrop, light grey elevated cards,
+     * charcoal typography, subtle borders, and high WCAG contrast.
+     */
+    private fun whiteModePalette() = AutoDeckPalette(
+        id = AutoDeckThemeId.WHITE_MODE,
+        isLightTheme = true,
+        decorativeStyle = ThemeDecorativeStyle.NONE,
+        backgroundTop = Color(0xFFF8F9FB),
+        backgroundBottom = Color(0xFFECEFF4),
+        panelTop = Color(0xFFFFFFFF),
+        panelMid = Color(0xFFF4F6F9),
+        panelBottom = Color(0xFFECEFF4),
+        panelElevated = Color(0xFFE5E9F0),
+        albumPlaceholderBg = Color(0xFFE2E6ED),
+        bottomBarSurface = Color(0xFFF1F3F7),
+        textPrimary = Color(0xFF1A1D24),
+        textSecondary = Color(0xFF525866),
+        iconPrimary = Color(0xFF1F242D),
+        iconSubtle = Color(0xFF4F5665),
+        accent = Color(0xFF2E3440),
+        accentSoft = Color(0xFF4C566A),
+        accentContainer = Color(0xFFDDE3EC),
+        onAccent = Color(0xFFFFFFFF),
+        buttonSurface = Color(0xFFE7EBF1),
+        onButtonSurface = Color(0xFF1A1D24),
+        notificationPanelBg = Color(0xFFF4F6F9),
+        notificationCardBg = Color(0xFFFFFFFF),
+        notificationTextPrimary = Color(0xFF1A1D24),
+        notificationTextSecondary = Color(0xFF525866),
+        borderSubtle = Color(0x1F1A1D24),
+        dividerMuted = Color(0x282E3440),
+        dividerGlowCenter = Color(0x454C566A),
+        sliderTrackBg = Color(0xFFD0D6E0),
+        sliderInactive = Color(0x4D525866),
+        statusGreen = Color(0xFF1E7E45),
+        warningAmber = Color(0xFFB45E09),
+        errorCoral = Color(0xFFC53030),
+        decorativePrimary = Color(0xFF2E3440),
+        decorativeSecondary = Color(0xFF6B7280),
+        ambientTintOverlay = Color(0x14000000)
+    )
+
+    /**
+     * Deep Violet Mode: dark violet nighttime canvas, rich purple cards,
+     * lavender icons, soft violet highlights, and subtle glowing active states.
+     */
+    private fun violetModePalette() = AutoDeckPalette(
+        id = AutoDeckThemeId.VIOLET_MODE,
+        isLightTheme = false,
+        decorativeStyle = ThemeDecorativeStyle.NONE,
+        backgroundTop = Color(0xFF0F0720),
+        backgroundBottom = Color(0xFF090414),
+        panelTop = Color(0xFF1E123B),
+        panelMid = Color(0xFF1B1035),
+        panelBottom = Color(0xFF140B29),
+        panelElevated = Color(0xFF2A1A52),
+        albumPlaceholderBg = Color(0xFF221442),
+        bottomBarSurface = Color(0xFF0E061D),
+        textPrimary = Color(0xFFF5F3FF),
+        textSecondary = Color(0xFFBFAFE6),
+        iconPrimary = Color(0xFFC4B5FD),
+        iconSubtle = Color(0xFFA78BFA),
+        accent = Color(0xFFA78BFA),
+        accentSoft = Color(0xFFC4B5FD),
+        accentContainer = Color(0xFF332061),
+        onAccent = Color(0xFF140A2B),
+        buttonSurface = Color(0xFF28184E),
+        onButtonSurface = Color(0xFFF5F3FF),
+        notificationPanelBg = Color(0xFF150C2B),
+        notificationCardBg = Color(0xFF211340),
+        notificationTextPrimary = Color(0xFFF5F3FF),
+        notificationTextSecondary = Color(0xFFBFAFE6),
+        borderSubtle = Color(0x30C4B5FD),
+        dividerMuted = Color(0x40A78BFA),
+        dividerGlowCenter = Color(0x78C4B5FD),
+        sliderTrackBg = Color(0xFF090415),
+        sliderInactive = Color(0x44BFAFE6),
+        statusGreen = Color(0xFF5CE08B),
+        warningAmber = Color(0xFFFFC145),
+        errorCoral = Color(0xFFFF7A85),
+        decorativePrimary = Color(0xFFA78BFA),
+        decorativeSecondary = Color(0xFFC4B5FD),
+        ambientTintOverlay = Color(0x281B0D3B)
+    )
 
     private fun originalPurplePalette() = AutoDeckPalette(
         id = AutoDeckThemeId.ORIGINAL_PURPLE,

@@ -1,23 +1,45 @@
 package com.example.ui.theme
 
+import com.example.ui.motion.AutoDeckMotionMath
+import com.example.ui.motion.LocalAutoDeckMotion
+import com.example.ui.motion.LocalParallaxOffset
+
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
+import coil.compose.AsyncImage
+import com.example.wallpaper.WallpaperCatalog
+import com.example.wallpaper.WallpaperScaleMode
+import com.example.wallpaper.WallpaperSourceKind
+import com.example.wallpaper.WallpaperStudioEngine
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * Tasteful, low-distraction procedural Canvas decorative background layer for Special Edition
- * themes (Diwali, Christmas, Halloween, Spider-Man-inspired original web geometry).
+ * themes (Diwali, Christmas, Halloween, Spider-Man-inspired original web geometry) plus optional
+ * Day/Night Wallpaper Studio background rendered cleanly underneath UI panels.
  *
  * 100% offline, resolution-independent, and zero copyrighted logos or character artwork.
  */
@@ -25,8 +47,156 @@ import kotlin.math.sin
 fun ThemeDecorativeBackground(
     palette: AutoDeckPalette = LocalAutoDeckTheme.current,
     intensity: Float = 1f,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showWallpaper: Boolean = true,
+    ambientOverride: AmbientThemeStudioConfig? = null
 ) {
+    val wallpaperConfig = LocalAutoDeckWallpaper.current
+    val ambientConfig = ambientOverride ?: LocalAmbientThemeStudio.current
+
+    if (showWallpaper && wallpaperConfig.applyToCurrentScreen) {
+        val activeSlot = wallpaperConfig.slotConfig
+        val effectiveSlot = if (activeSlot.isConfigured) {
+            activeSlot
+        } else if (wallpaperConfig.filePath.isNotBlank()) {
+            activeSlot.copy(
+                kind = WallpaperSourceKind.CUSTOM_FILE,
+                customFilePath = wallpaperConfig.filePath,
+                scrimPercent = wallpaperConfig.dimPercent
+            )
+        } else {
+            activeSlot
+        }
+
+        val scrimAlpha = WallpaperStudioEngine.effectiveReadableScrimPercent(effectiveSlot) / 100f
+        val contentScale = if (effectiveSlot.scaleMode == WallpaperScaleMode.FIT) {
+            ContentScale.Fit
+        } else {
+            ContentScale.Crop
+        }
+        val motionConfig = LocalAutoDeckMotion.current
+        val parallaxOffset = LocalParallaxOffset.current
+        val parallaxScale = if (motionConfig.effectiveParallax) 1.04f else 1f
+        val transformModifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                scaleX = effectiveSlot.zoom * parallaxScale
+                scaleY = effectiveSlot.zoom * parallaxScale
+                val baseTx = size.width * 0.35f * effectiveSlot.panX * (effectiveSlot.zoom - 1f).coerceAtLeast(0.18f)
+                val baseTy = size.height * 0.35f * effectiveSlot.panY * (effectiveSlot.zoom - 1f).coerceAtLeast(0.18f)
+                val pTx = AutoDeckMotionMath.computeParallaxShiftPx(parallaxOffset.x, density, 1f, motionConfig)
+                val pTy = AutoDeckMotionMath.computeParallaxShiftPx(parallaxOffset.y, density, 0.7f, motionConfig)
+                translationX = baseTx + pTx
+                translationY = baseTy + pTy
+            }
+
+        when (effectiveSlot.kind) {
+            WallpaperSourceKind.BUILTIN_PHOTO -> {
+                val preset = WallpaperCatalog.findById(effectiveSlot.presetId)
+                val resId = preset?.drawableResId
+                if (resId != null) {
+                    val previewPainter = if (LocalInspectionMode.current) painterResource(resId) else null
+                    Box(modifier = modifier.fillMaxSize()) {
+                        AsyncImage(
+                            model = resId,
+                            contentDescription = null,
+                            placeholder = previewPainter,
+                            error = previewPainter,
+                            contentScale = contentScale,
+                            modifier = transformModifier
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.backgroundTop.copy(alpha = scrimAlpha))
+                        )
+                    }
+                }
+            }
+            WallpaperSourceKind.GRADIENT -> {
+                val preset = WallpaperCatalog.findById(effectiveSlot.presetId)
+                if (preset != null) {
+                    Box(modifier = modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(preset.startColor, preset.endColor)
+                                    )
+                                )
+                        )
+                        if (scrimAlpha > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(palette.backgroundTop.copy(alpha = scrimAlpha))
+                            )
+                        }
+                    }
+                }
+            }
+            WallpaperSourceKind.SOLID -> {
+                val preset = WallpaperCatalog.findById(effectiveSlot.presetId)
+                if (preset != null) {
+                    Box(modifier = modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(preset.startColor)
+                        )
+                        if (scrimAlpha > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(palette.backgroundTop.copy(alpha = scrimAlpha))
+                            )
+                        }
+                    }
+                }
+            }
+            WallpaperSourceKind.CUSTOM_FILE -> {
+                val wallpaperBitmap: ImageBitmap? = remember(effectiveSlot.customFilePath) {
+                    if (effectiveSlot.customFilePath.isBlank()) {
+                        null
+                    } else {
+                        runCatching {
+                            val file = File(effectiveSlot.customFilePath)
+                            if (file.exists() && file.canRead() && file.length() > 0L) {
+                                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+                            } else {
+                                null
+                            }
+                        }.getOrNull()
+                    }
+                }
+                if (wallpaperBitmap != null) {
+                    Box(modifier = modifier.fillMaxSize()) {
+                        Image(
+                            bitmap = wallpaperBitmap,
+                            contentDescription = null,
+                            contentScale = contentScale,
+                            modifier = transformModifier
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(palette.backgroundTop.copy(alpha = scrimAlpha))
+                        )
+                    }
+                }
+            }
+            WallpaperSourceKind.NONE -> Unit
+        }
+    }
+
+    AmbientEffectsCanvas(
+        palette = palette,
+        config = ambientConfig,
+        modifier = modifier,
+        alphaScale = intensity
+    )
+
     if (palette.decorativeStyle == ThemeDecorativeStyle.NONE) return
 
     Canvas(modifier = modifier.fillMaxSize()) {

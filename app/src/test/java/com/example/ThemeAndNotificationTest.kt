@@ -26,8 +26,8 @@ class ThemeAndNotificationTest {
 
     @Test
     fun allTenThemesResolveWithReadableContrast() {
-        assertEquals(10, AutoDeckThemeId.entries.size)
-        assertEquals(6, AutoDeckThemeId.permanentThemes.size)
+        assertEquals(13, AutoDeckThemeId.entries.size)
+        assertEquals(9, AutoDeckThemeId.permanentThemes.size)
         assertEquals(4, AutoDeckThemeId.specialEditionThemes.size)
 
         AutoDeckThemeId.entries.forEach { themeId ->
@@ -96,7 +96,9 @@ class ThemeAndNotificationTest {
 
     @Test
     fun recommendedIconStylesCoordinateWithThemes() {
-        assertEquals(8, AutoDeckIconStyle.entries.size)
+        assertEquals(11, AutoDeckIconStyle.entries.size)
+        assertEquals(AutoDeckIconStyle.OUTLINE_MINIMAL, AutoDeckThemeEngine.recommendedIconStyleForTheme(AutoDeckThemeId.WHITE_MODE))
+        assertEquals(AutoDeckIconStyle.FILLED_SOLID, AutoDeckThemeEngine.recommendedIconStyleForTheme(AutoDeckThemeId.VIOLET_MODE))
         assertEquals(AutoDeckIconStyle.ORIGINAL, AutoDeckThemeEngine.recommendedIconStyleForTheme(AutoDeckThemeId.ORIGINAL_PURPLE))
         assertEquals(AutoDeckIconStyle.MINIMAL_MONOCHROME, AutoDeckThemeEngine.recommendedIconStyleForTheme(AutoDeckThemeId.GRAPHITE_BLACK))
         assertEquals(AutoDeckIconStyle.MIDNIGHT_BLUE_WHITE, AutoDeckThemeEngine.recommendedIconStyleForTheme(AutoDeckThemeId.MIDNIGHT_BLUE))

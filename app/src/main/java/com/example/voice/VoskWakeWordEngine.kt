@@ -98,6 +98,15 @@ class VoskWakeWordEngine(context: Context) {
     @Volatile
     private var wakeTestStartElapsedMs: Long = 0L
 
+    @Volatile
+    private var extraCommandPhrases: List<String> = emptyList()
+
+    @Volatile
+    private var commandCustomizerConfig: VoiceCommandCustomizerConfig = VoiceCommandCustomizerConfig()
+
+    @Volatile
+    private var commandGrammarDirty: Boolean = false
+
     private var workerThread: Thread? = null
     private var loadedModel: Model? = null
     private var loadedModelPath: String = ""
@@ -126,6 +135,26 @@ class VoskWakeWordEngine(context: Context) {
     }
 
     fun isRunning(): Boolean = mode != LoopMode.STOPPED
+
+    fun updateInstalledAppPhrases(appLabels: Collection<String>) {
+        extraCommandPhrases = appLabels
+            .asSequence()
+            .map { it.trim().lowercase() }
+            .filter { it.length in 2..36 && !it.contains('"') }
+            .distinct()
+            .take(60)
+            .map { "open $it" }
+            .toList()
+        commandGrammarDirty = true
+    }
+
+    fun updateCommandCustomizerConfig(config: VoiceCommandCustomizerConfig) {
+        val clean = config.sanitized()
+        if (clean != commandCustomizerConfig) {
+            commandCustomizerConfig = clean
+            commandGrammarDirty = true
+        }
+    }
 
     fun startWakeWordListening(modelDirPath: String, languageTag: String) {
         sessionLock.withLock {
@@ -357,8 +386,13 @@ class VoskWakeWordEngine(context: Context) {
                 commandRecognizer = Recognizer(
                     model,
                     SAMPLE_RATE_HZ.toFloat(),
-                    CretaWakeWordMatcher.buildCommandGrammarJson(commandLanguageTag)
+                    CretaWakeWordMatcher.buildCommandGrammarJson(
+                        languageTag = commandLanguageTag,
+                        extraCommandPhrases = extraCommandPhrases,
+                        customizerConfig = commandCustomizerConfig
+                    )
                 )
+                commandGrammarDirty = false
             }
 
             audioRecord = createHeadUnitAudioRecord()
@@ -419,6 +453,27 @@ class VoskWakeWordEngine(context: Context) {
                     activeModeTracker = currentMode
                     wakeRecognizer?.reset()
                     commandRecognizer?.reset()
+                }
+
+                // Safely rebuild only Stage-B command recognizer when custom commands change
+                // so the "Creta" Stage-A wake-word detector stays uninterrupted.
+                if (commandGrammarDirty && model != null && currentMode != LoopMode.COMMAND_CAPTURE) {
+                    commandGrammarDirty = false
+                    runCatching {
+                        val rebuilt = Recognizer(
+                            model,
+                            SAMPLE_RATE_HZ.toFloat(),
+                            CretaWakeWordMatcher.buildCommandGrammarJson(
+                                languageTag = commandLanguageTag,
+                                extraCommandPhrases = extraCommandPhrases,
+                                customizerConfig = commandCustomizerConfig
+                            )
+                        )
+                        runCatching { commandRecognizer?.close() }
+                        commandRecognizer = rebuilt
+                    }.onFailure { ex ->
+                        Log.w(TAG, "Unable to refresh Stage-B command grammar: ${ex.message}")
+                    }
                 }
 
                 when (currentMode) {

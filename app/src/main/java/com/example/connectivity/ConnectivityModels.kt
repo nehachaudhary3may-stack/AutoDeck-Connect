@@ -37,7 +37,8 @@ data class BluetoothDeviceItem(
     val isConnected: Boolean = false,
     val isA2dpConnected: Boolean = false,
     val isHfpConnected: Boolean = false,
-    val rssi: Short? = null
+    val rssi: Short? = null,
+    val batteryPercent: Int? = null
 ) {
     val displayName: String
         get() = name.ifBlank { address }
@@ -111,6 +112,10 @@ data class BluetoothConnectivityState(
     val isHfpActive: Boolean
         get() = connectedDevice?.isHfpConnected == true ||
             pairedDevices.any { it.isHfpConnected }
+
+    /** Real phone battery percentage (0..100) only when reported by Android Bluetooth; null otherwise. */
+    val connectedPhoneBatteryPercent: Int?
+        get() = connectedDevice?.batteryPercent?.takeIf { it in 0..100 }
 }
 
 data class PhoneContact(
@@ -218,3 +223,25 @@ sealed interface ConnectivityActionResult {
     data class PermissionNeeded(val permissions: List<String>, val rationale: String) : ConnectivityActionResult
     data class Unavailable(val message: String) : ConnectivityActionResult
 }
+
+/**
+ * Genuine real-time summary of non-Bluetooth vehicle connectivity transports and phone projection
+ * bridges displayed in the Smart Connectivity Centre.
+ */
+data class ConnectivityTransportSummary(
+    val usbDriveLabels: List<String> = emptyList(),
+    val usbDeviceNames: List<String> = emptyList(),
+    val androidAutoInstalled: Boolean = false,
+    val androidAutoAppLabel: String? = null,
+    val androidAutoActiveSession: Boolean = false,
+    val appleCarPlayInstalled: Boolean = false,
+    val appleCarPlayAppLabel: String? = null,
+    val appleCarPlayActiveSession: Boolean = false
+) {
+    val totalUsbConnectedCount: Int
+        get() = maxOf(usbDriveLabels.size, usbDeviceNames.size)
+
+    val usbConnected: Boolean
+        get() = totalUsbConnectedCount > 0
+}
+

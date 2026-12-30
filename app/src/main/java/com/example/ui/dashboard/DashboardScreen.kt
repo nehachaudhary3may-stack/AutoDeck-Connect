@@ -15,8 +15,15 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,20 +43,8 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +77,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import android.net.Uri
+import com.example.data.CustomDocumentCreationSubmission
+import com.example.data.DocumentAttachmentImportResult
+import com.example.data.DocumentRenewalSubmission
+import com.example.data.VehicleProfile
 import com.example.launcher.HomePage2TileId
 import com.example.launcher.InstalledApp
 import com.example.media.ExternalAudioSourceType
@@ -92,6 +92,7 @@ import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
 import com.example.system.VolumeUiState
 import com.example.ui.components.AutoDeck2Header
+import com.example.ui.components.LocalAutoDeckSosTrigger
 import com.example.ui.components.OemAlbumArtPlaceholder
 import com.example.ui.components.OemAndroidAutoEmblem
 import com.example.ui.components.OemAppleCarPlayEmblem
@@ -99,19 +100,38 @@ import com.example.ui.components.OemPanelCard
 import com.example.ui.components.OemPhoneEmblem
 import com.example.ui.components.OemRadioEmblem
 import com.example.ui.components.VolumePopupOverlay
+import com.example.ui.music.MusicPlayerCustomization
+import com.example.ui.music.MusicPlayerStudioDialog
 import com.example.ui.music.NowPlayingMiniPlayerBar
 import com.example.ui.theme.LocalAutoDeckTheme
 import com.example.ui.theme.ThemeDecorativeBackground
+import com.example.ui.widgets.AnalogClockStyleConfig
+import com.example.ui.widgets.ClockGalleryConfig
+import com.example.ui.widgets.ClockGalleryDialog
+import com.example.ui.widgets.ClockStudioDialog
+import com.example.ui.widgets.WidgetDashboardActions
+import com.example.ui.widgets.WidgetDashboardDataSnapshot
+import com.example.ui.widgets.WidgetDashboardScreen
+import com.example.widgets.AutoDeckWidgetType
+import com.example.widgets.ClockMusicSlotMode
+import com.example.widgets.DashboardWidgetPlacement
+import com.example.widgets.SmartStackConfig
+import com.example.widgets.WidgetClockMusicPolicy
+import com.example.widgets.WidgetSpanSize
+import com.example.widgets.WidgetStorageCodec
+import com.example.widgets.WidgetThemeMode
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
 /**
- * AutoDeck 2.0 Two-Page Swipe Home Screen:
+ * AutoDeck 2.0 Four-Page Swipe Home Screen:
  * - Header: Live Time | Live Date | Power, Phone, Wi-Fi, Bluetooth, Hamburger Menu
- * - Page 1 (Main Dashboard): Music | Apple CarPlay | Android Auto | Radio | Phone
- * - Page 2 (Smart Apps Dashboard): 6 vertical portrait cards in a 3-column × 2-row layout
- * - Page Indicator Dots: Smooth animated indicators supporting both swipe and tap navigation
+ * - Page 1 (Home): Music | Android Auto | Apple CarPlay | Radio | Phone (preserved unchanged)
+ * - Page 2 (My Creta 3D Studio): Coming Soon placeholder (no fake 3D viewer or controls)
+ * - Page 3 (Additional Apps): 6 vertical portrait cards matching Page 1's card design
+ * - Page 4 (Car Information): Vehicle Details + Insurance/PUC/Fitness/Custom Document Management
+ * - Page Indicator Dots: Smooth animated 4-dot indicator supporting swipe and tap navigation
  * - Bottom section: Voice Mic, Compass, Notifications | Centered slogan | Equalizer & Volume
  */
 @Composable
@@ -154,15 +174,123 @@ fun DashboardScreen(
     onOpenUsbMusicPlayer: () -> Unit = onMediaHeaderClick,
     onMiniPlayerPlayPause: () -> Unit = onMediaPlayPause,
     onMiniPlayerNext: () -> Unit = onMediaNext,
+    onDriveModeClick: (() -> Unit)? = null,
     homeReturnTrigger: Int = 0,
+    vehicleProfile: VehicleProfile = VehicleProfile(),
+    onOpenVehicleCare: () -> Unit = {},
+    onOpenVehicleMaintenance: () -> Unit = onOpenVehicleCare,
+    onOpenDocumentCentre: () -> Unit = onOpenVehicleCare,
+    onEditVehicleProfile: () -> Unit = onOpenVehicleCare,
+    onOpenBudgetDashboard: () -> Unit = onOpenVehicleCare,
+    onOpenMileageStudio: () -> Unit = onOpenVehicleCare,
+    onOpenExpiryReminderSettings: () -> Unit = onHeaderMenuClick,
+    onRenewOrUpdateDocument: (DocumentRenewalSubmission) -> Unit = {},
+    onAddCustomDocument: (CustomDocumentCreationSubmission) -> Unit = {},
+    onImportDocumentAttachment: suspend (Uri) -> DocumentAttachmentImportResult = {
+        DocumentAttachmentImportResult.Error("Attachment storage unavailable")
+    },
+    onSetDocumentReminderDays: (documentId: String, daysBefore: Int?) -> Unit = { _, _ -> },
+    onWidgetsClick: (() -> Unit)? = null,
+    onOpenSplitScreen: (() -> Unit)? = null,
+    onOpenWidgetStudio: (() -> Unit)? = null,
+    onOpenDrivingModes: (() -> Unit)? = null,
+    activeDrivingModeLabel: String = "",
+    onOpenJourneyJournal: (() -> Unit)? = null,
+    onOpenAmbientStudio: (() -> Unit)? = null,
+    onOpenUsbFileCentre: (() -> Unit)? = null,
+    onOpenAutomationStudio: (() -> Unit)? = null,
+    onOpenLayoutSwitcher: (() -> Unit)? = null,
+    onOpenParkingMemory: (() -> Unit)? = null,
+    onOpenPhotoGallery: (() -> Unit)? = null,
+    onOpenMediaLibrary: (() -> Unit)? = null,
+    onOpenStartupStudio: (() -> Unit)? = null,
+    onOpenThemeGallery: (() -> Unit)? = null,
+    onOpenPerformanceCentre: (() -> Unit)? = null,
+    onOpenPermissionCentre: (() -> Unit)? = null,
+    onOpenBackupCentre: (() -> Unit)? = null,
+    onOpenDisplayCalibration: (() -> Unit)? = null,
+    onOpenUpdateCentre: (() -> Unit)? = null,
+    onOpenVoiceCustomizer: (() -> Unit)? = null,
+    onOpenPassengerMode: (() -> Unit)? = null,
+    onOpenDrivingReminders: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenAppUsageDashboard: (() -> Unit)? = null,
+    onOpenDeviceManager: (() -> Unit)? = null,
+    onOpenWearableManager: (() -> Unit)? = null,
+    onOpenDriverProfiles: (() -> Unit)? = null,
+    onOpenDashboardStudio: (() -> Unit)? = null,
+    onOpenWeatherCentre: (() -> Unit)? = null,
+    dashboardStudioConfig: com.example.ui.dashboardstudio.DashboardStudioConfig =
+        com.example.ui.dashboardstudio.DashboardStudioOperations.defaultConfig(),
+    mileageRecords: List<com.example.data.FuelMileageRecord> = emptyList(),
+    primaryWidgetMode: ClockMusicSlotMode = ClockMusicSlotMode.CLOCK,
+    clockMusicPolicy: WidgetClockMusicPolicy = WidgetClockMusicPolicy(),
+    analogClockStyleConfig: AnalogClockStyleConfig = AnalogClockStyleConfig(),
+    musicPlayerCustomization: MusicPlayerCustomization = MusicPlayerCustomization(),
+    homePage1Layout: HomePage1LayoutConfig = HomePage1LayoutConfig(),
+    onManualPrimaryWidgetToggle: (ClockMusicSlotMode) -> Unit = {},
+    onUpdateClockMusicPolicy: (WidgetClockMusicPolicy) -> Unit = {},
+    onUpdateAnalogClockStyleConfig: (AnalogClockStyleConfig) -> Unit = {},
+    onUpdateClockGalleryConfig: (ClockGalleryConfig) -> Unit = {},
+    onUpdateMusicPlayerCustomization: (MusicPlayerCustomization) -> Unit = {},
+    onUpdateHomePage1Layout: (HomePage1LayoutConfig) -> Unit = {},
+    onResetHomePage1Layout: () -> Unit = {},
+    currentThemeId: com.example.ui.theme.AutoDeckThemeId = com.example.ui.theme.AutoDeckThemeId.ORIGINAL_PURPLE,
+    brightnessState: com.example.system.BrightnessUiState = com.example.system.BrightnessUiState(),
+    onBrightnessChange: (Int) -> Unit = {},
+    onRequestWriteSettings: () -> Unit = {},
+    onToggleWifiQuickControl: () -> Unit = {},
+    onOpenHotspotSettings: () -> Unit = {},
+    onToggleDayNightTheme: (() -> Unit)? = null,
+    onSelectObsidianTheme: (() -> Unit)? = null,
+    onSelectTheme: ((com.example.ui.theme.AutoDeckThemeId) -> Unit)? = null,
+    activeDrivingModeId: com.example.drivemode.DrivingModeId = com.example.drivemode.DrivingModeId.NORMAL,
+    onSelectDrivingMode: ((com.example.drivemode.DrivingModeId) -> Unit)? = null,
+    screensaverStatusLabel: String = "Tap to start",
+    onOpenDisplaySettings: (() -> Unit)? = null,
+    onOpenSoundSettings: (() -> Unit)? = null,
+    onOpenSystemBluetoothSettings: (() -> Unit)? = null,
+    onOpenMapsShortcut: (() -> Unit)? = null,
+    onOpenShortcutManager: (() -> Unit)? = null,
+    onOpenScreensaverStudio: (() -> Unit)? = null,
+    smartShortcutConfig: com.example.launcher.SmartShortcutManagerConfig = com.example.launcher.SmartShortcutManagerConfig(),
+    installedApps: List<com.example.launcher.InstalledApp> = emptyList(),
+    onLaunchManagedShortcut: ((com.example.launcher.ManagedShortcut) -> Unit)? = null,
+    onOpenAutoDeckSettings: () -> Unit = onOpenExpiryReminderSettings,
+    onOpenAndroidSettings: (() -> Unit)? = null,
+    widgetDashboardPlacements: List<DashboardWidgetPlacement> = WidgetStorageCodec.defaultLayout(),
+    widgetDashboardThemeMode: WidgetThemeMode = WidgetThemeMode.FOLLOW_APP,
+    widgetDashboardData: WidgetDashboardDataSnapshot? = null,
+    widgetDashboardActions: WidgetDashboardActions = WidgetDashboardActions(),
+    onAddDashboardWidget: (AutoDeckWidgetType, WidgetSpanSize) -> Unit = { _, _ -> },
+    onRemoveDashboardWidget: (String) -> Unit = {},
+    onMoveDashboardWidget: (String, Int) -> Unit = { _, _ -> },
+    onCycleDashboardWidgetSize: (String) -> Unit = {},
+    onSelectWidgetThemeMode: (WidgetThemeMode) -> Unit = {},
+    onResetWidgetLayout: () -> Unit = {},
+    onReplaceDashboardWidget: (String, AutoDeckWidgetType) -> Unit = { _, _ -> },
+    onSaveWidgetLayout: (List<DashboardWidgetPlacement>) -> Unit = {},
+    onSaveSmartStackConfig: (SmartStackConfig) -> Unit = {},
+    onEmergencySosClick: (() -> Unit)? = LocalAutoDeckSosTrigger.current,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
     val coroutineScope = rememberCoroutineScope()
     var showVolumePopup by remember { mutableStateOf(false) }
+    var showQuickSettings by remember { mutableStateOf(false) }
+    var showWidgetSettingsDialog by remember { mutableStateOf(false) }
+    var showClockStudioDialog by remember { mutableStateOf(false) }
+    var showClockGalleryDialog by remember { mutableStateOf(false) }
+    var showMusicStudioDialog by remember { mutableStateOf(false) }
+    var isHomeEditMode by remember { mutableStateOf(false) }
+    var isWidgetPageEditing by remember { mutableStateOf(false) }
+    var draftPage1Layout by remember(homePage1Layout) { mutableStateOf(homePage1Layout.sanitized()) }
+    var selectedEditCard by remember { mutableStateOf<HomePage1CardId?>(null) }
+    var dragAccumX by remember { mutableFloatStateOf(0f) }
+    var draggingCard by remember { mutableStateOf<HomePage1CardId?>(null) }
 
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
 
     LaunchedEffect(homeReturnTrigger) {
         if (homeReturnTrigger > 0) {
@@ -213,15 +341,54 @@ fun DashboardScreen(
                 onMenuClick = {
                     showVolumePopup = false
                     onHeaderMenuClick()
+                },
+                onDriveModeClick = onDriveModeClick?.let { callback ->
+                    {
+                        showVolumePopup = false
+                        callback()
+                    }
+                },
+                onWidgetsClick = onWidgetsClick?.let { callback ->
+                    {
+                        showVolumePopup = false
+                        showQuickSettings = false
+                        callback()
+                    }
+                },
+                onQuickSettingsClick = if (onToggleDayNightTheme != null || onOpenAndroidSettings != null) {
+                    {
+                        showVolumePopup = false
+                        showQuickSettings = !showQuickSettings
+                    }
+                } else {
+                    null
+                },
+                onSearchClick = onOpenSearch?.let { callback ->
+                    {
+                        showVolumePopup = false
+                        showQuickSettings = false
+                        callback()
+                    }
+                },
+                onSosClick = onEmergencySosClick?.let { callback ->
+                    {
+                        showVolumePopup = false
+                        showQuickSettings = false
+                        callback()
+                    }
                 }
             )
 
-            // TWO-PAGE SWIPEABLE HOME AREA
-            // Page 1: Music | Android Auto | Apple CarPlay | Radio | Phone
-            // Page 2: 6 Full-Height Vertical Smart Apps Cards matching Page 1's exact card design
+            // FIVE-PAGE SWIPEABLE HOME AREA
+            // Page 0: Main Home Screen (Live Analog Clock↔Music | Android Auto | Apple CarPlay | Radio | Phone)
+            // Page 1: Widget Dashboard (swipe LEFT from Home -> Live Widgets + Smart Stack + EDIT WIDGETS Gallery)
+            // Page 2: My Creta 3D Studio (Coming Soon placeholder — paused)
+            // Page 3: Additional Apps (6 vertical OEM cards)
+            // Page 4: Car Information (Vehicle details + Document management)
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 1,
+                userScrollEnabled = !isHomeEditMode && !isWidgetPageEditing,
+                beyondViewportPageCount = 0,
                 flingBehavior = PagerDefaults.flingBehavior(
                     state = pagerState,
                     snapPositionalThreshold = 0.35f
@@ -251,185 +418,658 @@ fun DashboardScreen(
                         )
                 ) {
                     if (pageIndex == 0) {
-                        val contentWidth = maxWidth
-                        val contentHeight = maxHeight
-                        val useSingleRowFiveCards = contentWidth >= 680.dp
-
-                        if (useSingleRowFiveCards) {
-                            val totalGaps = cardGap * 4
-                            val usableWidth = (contentWidth - totalGaps).coerceAtLeast(320.dp)
-                            val musicCardWidth = usableWidth * 0.32f
-                            val shortcutCardWidth = usableWidth * 0.17f
-                            val tightMusic = contentHeight < 300.dp || musicCardWidth < 310.dp
-                            val tightShortcut = contentHeight < 300.dp || shortcutCardWidth < 146.dp
-
-                            Row(
+                        if (dashboardStudioConfig.isEnabled && !isHomeEditMode) {
+                            val studioSnapshot = remember(
+                                systemStatus,
+                                volumeState,
+                                mediaState,
+                                vehicleProfile,
+                                widgetDashboardData?.weather,
+                                mileageRecords,
+                                currentThemeId
+                            ) {
+                                com.example.ui.dashboardstudio.DashboardStudioLiveSnapshot(
+                                    systemStatus = systemStatus,
+                                    volumeState = volumeState,
+                                    mediaState = mediaState,
+                                    vehicleProfile = vehicleProfile,
+                                    weatherSnapshot = widgetDashboardData?.weather ?: com.example.widgets.WidgetWeatherSnapshot(),
+                                    mileageRecords = mileageRecords,
+                                    isDarkTheme = !com.example.ui.theme.AutoDeckThemeEngine.resolvePalette(currentThemeId).isLightTheme
+                                )
+                            }
+                            val studioActions = remember(
+                                onOpenMusicSources,
+                                onMediaPlayPause,
+                                onMediaPrevious,
+                                onMediaNext,
+                                onOpenVehicleCare,
+                                onHeaderBluetoothClick,
+                                onAndroidAutoClick,
+                                onAppleCarPlayClick,
+                                onRadioClick,
+                                onPhoneClick,
+                                onOpenMapsShortcut,
+                                onHeaderMenuClick,
+                                onToggleWifiQuickControl,
+                                onToggleVolumeMute,
+                                onToggleDayNightTheme,
+                                onOpenMileageStudio,
+                                onOpenDrivingReminders,
+                                onOpenWeatherCentre,
+                                widgetDashboardActions.onRefreshWeather
+                            ) {
+                                com.example.ui.dashboardstudio.DashboardStudioWidgetActions(
+                                    onOpenClockGallery = { showClockGalleryDialog = true },
+                                    onOpenMusic = onOpenMusicSources,
+                                    onPlayPause = onMediaPlayPause,
+                                    onPreviousTrack = onMediaPrevious,
+                                    onNextTrack = onMediaNext,
+                                    onOpenVehicleCare = onOpenVehicleCare,
+                                    onOpenConnectivity = onHeaderBluetoothClick,
+                                    onOpenWeather = { onOpenWeatherCentre?.invoke() ?: widgetDashboardActions.onRefreshWeather() },
+                                    onAndroidAuto = onAndroidAutoClick,
+                                    onAppleCarPlay = onAppleCarPlayClick,
+                                    onRadio = onRadioClick,
+                                    onPhone = onPhoneClick,
+                                    onMaps = { onOpenMapsShortcut?.invoke() },
+                                    onApps = onHeaderMenuClick,
+                                    onToggleWifi = onToggleWifiQuickControl,
+                                    onToggleMute = onToggleVolumeMute,
+                                    onToggleDayNight = { onToggleDayNightTheme?.invoke() },
+                                    onOpenMileage = onOpenMileageStudio,
+                                    onOpenReminders = { onOpenDrivingReminders?.invoke() }
+                                )
+                            }
+                            Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .testTag("home_page1_container"),
-                                horizontalArrangement = Arrangement.spacedBy(cardGap)
+                                    .testTag("home_page1_container")
                             ) {
-                                // CARD 1 — MUSIC PLAYER (32%)
-                                MusicPlayerCard(
-                                    mediaState = mediaState,
-                                    availableWidth = musicCardWidth,
-                                    availableHeight = contentHeight,
-                                    isCompact = tightMusic,
-                                    onHeaderClick = onMediaHeaderClick,
-                                    onPlayPause = onMediaPlayPause,
-                                    onPrevious = onMediaPrevious,
-                                    onNext = onMediaNext,
-                                    onSeekTo = onMediaSeekTo,
-                                    modifier = Modifier
-                                        .weight(0.32f)
-                                        .fillMaxHeight()
-                                )
-
-                                // CARD 2 — ANDROID AUTO (17%)
-                                AndroidAutoHomeCard(
-                                    subLabel = androidAutoSubLabel,
-                                    availableWidth = shortcutCardWidth,
-                                    availableHeight = contentHeight,
-                                    isCompact = tightShortcut,
-                                    onClick = onAndroidAutoClick,
-                                    modifier = Modifier
-                                        .weight(0.17f)
-                                        .fillMaxHeight()
-                                )
-
-                                // CARD 3 — APPLE CARPLAY (17%)
-                                AppleCarPlayHomeCard(
-                                    subLabel = appleCarPlaySubLabel,
-                                    availableWidth = shortcutCardWidth,
-                                    availableHeight = contentHeight,
-                                    isCompact = tightShortcut,
-                                    onClick = onAppleCarPlayClick,
-                                    modifier = Modifier
-                                        .weight(0.17f)
-                                        .fillMaxHeight()
-                                )
-
-                                // CARD 4 — RADIO (17%)
-                                RadioHomeCard(
-                                    subLabel = radioSubLabel,
-                                    availableWidth = shortcutCardWidth,
-                                    availableHeight = contentHeight,
-                                    isCompact = tightShortcut,
-                                    onClick = onRadioClick,
-                                    modifier = Modifier
-                                        .weight(0.17f)
-                                        .fillMaxHeight()
-                                )
-
-                                // CARD 5 — PHONE (17%)
-                                PhoneHomeCard(
-                                    subLabel = phoneSubLabel,
-                                    availableWidth = shortcutCardWidth,
-                                    availableHeight = contentHeight,
-                                    isCompact = tightShortcut,
-                                    onClick = onPhoneClick,
-                                    modifier = Modifier
-                                        .weight(0.17f)
-                                        .fillMaxHeight()
+                                com.example.ui.dashboardstudio.DashboardStudioAdaptiveGrid(
+                                    config = dashboardStudioConfig,
+                                    snapshot = studioSnapshot,
+                                    actions = studioActions,
+                                    isPreview = false,
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                         } else {
-                            // Adaptive two-tier layout for narrow or portrait aspect ratios
-                            val rowHeight = ((contentHeight - cardGap) / 2f).coerceAtLeast(130.dp)
-                            val shortcutWidth = ((contentWidth - cardGap * 3) / 4f).coerceAtLeast(72.dp)
-                            val tightShortcut = rowHeight < 220.dp || shortcutWidth < 130.dp
+                        val contentWidth = maxWidth
+                        val contentHeight = maxHeight
+                        val activeLayout = if (isHomeEditMode) draftPage1Layout else homePage1Layout.sanitized()
+                        val visibleCards = activeLayout.visibleCards()
+                        val effectivePrimaryMode = when (activeLayout.primaryWidgetMode) {
+                            HomePrimaryWidgetMode.CLOCK_ONLY -> ClockMusicSlotMode.CLOCK
+                            HomePrimaryWidgetMode.MUSIC_ONLY -> ClockMusicSlotMode.MUSIC
+                            HomePrimaryWidgetMode.AUTO_CLOCK_MUSIC -> primaryWidgetMode
+                        }
+                        val useSingleRow = contentWidth >= 680.dp
 
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .testTag("home_page1_container"),
-                                verticalArrangement = Arrangement.spacedBy(cardGap)
-                            ) {
-                                MusicPlayerCard(
-                                    mediaState = mediaState,
-                                    availableWidth = contentWidth,
-                                    availableHeight = rowHeight,
-                                    isCompact = true,
-                                    onHeaderClick = onMediaHeaderClick,
-                                    onPlayPause = onMediaPlayPause,
-                                    onPrevious = onMediaPrevious,
-                                    onNext = onMediaNext,
-                                    onSeekTo = onMediaSeekTo,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(0.50f)
-                                )
+                        val secondaryWeightSum = (visibleCards.count { it != HomePage1CardId.PRIMARY_WIDGET }).coerceAtLeast(1)
+                        val primaryWeight = activeLayout.primaryWidgetSize.weight
+                        val remainingWeight = (1f - primaryWeight).coerceAtLeast(0.45f)
+                        val secondaryWeight = remainingWeight / secondaryWeightSum.toFloat()
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(0.50f),
-                                    horizontalArrangement = Arrangement.spacedBy(cardGap)
-                                ) {
-                                    AndroidAutoHomeCard(
-                                        subLabel = androidAutoSubLabel,
-                                        availableWidth = shortcutWidth,
-                                        availableHeight = rowHeight,
-                                        isCompact = tightShortcut,
-                                        onClick = onAndroidAutoClick,
-                                        modifier = Modifier
-                                            .weight(0.25f)
-                                            .fillMaxHeight()
-                                    )
-                                    AppleCarPlayHomeCard(
-                                        subLabel = appleCarPlaySubLabel,
-                                        availableWidth = shortcutWidth,
-                                        availableHeight = rowHeight,
-                                        isCompact = tightShortcut,
-                                        onClick = onAppleCarPlayClick,
-                                        modifier = Modifier
-                                            .weight(0.25f)
-                                            .fillMaxHeight()
-                                    )
-                                    RadioHomeCard(
-                                        subLabel = radioSubLabel,
-                                        availableWidth = shortcutWidth,
-                                        availableHeight = rowHeight,
-                                        isCompact = tightShortcut,
-                                        onClick = onRadioClick,
-                                        modifier = Modifier
-                                            .weight(0.25f)
-                                            .fillMaxHeight()
-                                    )
-                                    PhoneHomeCard(
-                                        subLabel = phoneSubLabel,
-                                        availableWidth = shortcutWidth,
-                                        availableHeight = rowHeight,
-                                        isCompact = tightShortcut,
-                                        onClick = onPhoneClick,
-                                        modifier = Modifier
-                                            .weight(0.25f)
-                                            .fillMaxHeight()
-                                    )
+                        val reorderByDelta: (HomePage1CardId, Int) -> Unit = { cardId, delta ->
+                            val order = draftPage1Layout.cardOrder.toMutableList()
+                            val idx = order.indexOf(cardId)
+                            if (idx >= 0) {
+                                val target = (idx + delta).coerceIn(0, order.lastIndex)
+                                if (target != idx) {
+                                    val moved = order.removeAt(idx)
+                                    order.add(target, moved)
+                                    draftPage1Layout = draftPage1Layout.copy(cardOrder = order).sanitized()
                                 }
                             }
                         }
-                    } else {
-                        HomePage2UtilitiesGrid(
-                            resolveInstalledApp = resolvePage2InstalledApp,
-                            onTileClick = { tileId ->
-                                showVolumePopup = false
-                                onPage2TileClick(tileId)
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("home_page1_container"),
+                            verticalArrangement = Arrangement.spacedBy(if (isHomeEditMode) 6.dp else 0.dp)
+                        ) {
+                            if (isHomeEditMode) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(palette.panelElevated.copy(alpha = 0.94f))
+                                        .border(BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .testTag("home_edit_layout_toolbar"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Edit Layout",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.accent,
+                                        maxLines = 1
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            playUiClick()
+                                            draftPage1Layout = draftPage1Layout.copy(
+                                                primaryWidgetSize = draftPage1Layout.primaryWidgetSize.next()
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("home_edit_resize_primary")
+                                    ) {
+                                        Text("Size: ${draftPage1Layout.primaryWidgetSize.label}", maxLines = 1)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            playUiClick()
+                                            val nextMode = when (draftPage1Layout.primaryWidgetMode) {
+                                                HomePrimaryWidgetMode.AUTO_CLOCK_MUSIC -> HomePrimaryWidgetMode.CLOCK_ONLY
+                                                HomePrimaryWidgetMode.CLOCK_ONLY -> HomePrimaryWidgetMode.MUSIC_ONLY
+                                                HomePrimaryWidgetMode.MUSIC_ONLY -> HomePrimaryWidgetMode.AUTO_CLOCK_MUSIC
+                                            }
+                                            draftPage1Layout = draftPage1Layout.copy(primaryWidgetMode = nextMode)
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("home_edit_replace_primary")
+                                    ) {
+                                        Text(draftPage1Layout.primaryWidgetMode.label, maxLines = 1)
+                                    }
+                                    if (draftPage1Layout.hiddenCards.isNotEmpty()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                playUiClick()
+                                                draftPage1Layout = draftPage1Layout.copy(hiddenCards = emptySet())
+                                            },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("home_edit_restore_cards")
+                                        ) {
+                                            Text("Restore (${draftPage1Layout.hiddenCards.size})", maxLines = 1)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.weight(1f))
+                                    OutlinedButton(
+                                        onClick = {
+                                            playUiClick()
+                                            draftPage1Layout = homePage1Layout.sanitized()
+                                            selectedEditCard = null
+                                            isHomeEditMode = false
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("home_edit_cancel_layout")
+                                    ) {
+                                        Text("Cancel")
+                                    }
+                                    Button(
+                                        onClick = {
+                                            playUiClick()
+                                            onUpdateHomePage1Layout(draftPage1Layout.sanitized())
+                                            selectedEditCard = null
+                                            isHomeEditMode = false
+                                        },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = palette.accent,
+                                            contentColor = palette.onAccent
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("home_edit_save_layout")
+                                    ) {
+                                        Text("Save Layout")
+                                    }
+                                }
+                            }
+
+                            val cardsAreaHeight = if (isHomeEditMode) (contentHeight - 58.dp).coerceAtLeast(180.dp) else contentHeight
+
+                            if (useSingleRow) {
+                                val totalGaps = cardGap * (visibleCards.size - 1).coerceAtLeast(0)
+                                val usableWidth = (contentWidth - totalGaps).coerceAtLeast(320.dp)
+                                val primaryCardWidth = usableWidth * primaryWeight
+                                val shortcutCardWidth = usableWidth * secondaryWeight
+                                val tightPrimary = cardsAreaHeight < 300.dp || primaryCardWidth < 300.dp
+                                val tightShortcut = cardsAreaHeight < 300.dp || shortcutCardWidth < 140.dp
+
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(cardGap)
+                                ) {
+                                    visibleCards.forEach { cardId ->
+                                        val isPrimary = cardId == HomePage1CardId.PRIMARY_WIDGET
+                                        val cardWeight = if (isPrimary) primaryWeight else secondaryWeight
+                                        val isDragging = draggingCard == cardId
+                                        val isSelected = isHomeEditMode && selectedEditCard == cardId
+
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(cardWeight)
+                                                .fillMaxHeight()
+                                                .zIndex(if (isDragging) 4f else 0f)
+                                                .graphicsLayer {
+                                                    if (isDragging) {
+                                                        translationX = dragAccumX
+                                                        scaleX = 1.03f
+                                                        scaleY = 1.03f
+                                                    }
+                                                }
+                                                .then(
+                                                    if (isHomeEditMode) {
+                                                        Modifier
+                                                            .border(
+                                                                BorderStroke(
+                                                                    width = if (isSelected || isDragging) 2.2.dp else 1.dp,
+                                                                    color = if (isSelected || isDragging) palette.accent else palette.accent.copy(alpha = 0.45f)
+                                                                ),
+                                                                RoundedCornerShape(18.dp)
+                                                            )
+                                                            .pointerInput(cardId, visibleCards.size) {
+                                                                detectHorizontalDragGestures(
+                                                                    onDragStart = {
+                                                                        selectedEditCard = cardId
+                                                                        draggingCard = cardId
+                                                                        dragAccumX = 0f
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        draggingCard = null
+                                                                        dragAccumX = 0f
+                                                                    },
+                                                                    onDragCancel = {
+                                                                        draggingCard = null
+                                                                        dragAccumX = 0f
+                                                                    },
+                                                                    onHorizontalDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        dragAccumX += dragAmount
+                                                                        val threshold = 110f
+                                                                        if (dragAccumX > threshold) {
+                                                                            reorderByDelta(cardId, 1)
+                                                                            dragAccumX = 0f
+                                                                        } else if (dragAccumX < -threshold) {
+                                                                            reorderByDelta(cardId, -1)
+                                                                            dragAccumX = 0f
+                                                                        }
+                                                                    }
+                                                                )
+                                                            }
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                        ) {
+                                            when (cardId) {
+                                                HomePage1CardId.PRIMARY_WIDGET -> PrimaryDashboardWidgetCard(
+                                                    displayMode = effectivePrimaryMode,
+                                                    analogClockStyleConfig = analogClockStyleConfig,
+                                                    musicCustomization = musicPlayerCustomization,
+                                                    mediaState = mediaState,
+                                                    availableWidth = primaryCardWidth,
+                                                    availableHeight = cardsAreaHeight,
+                                                    isCompact = tightPrimary,
+                                                    isEditMode = isHomeEditMode,
+                                                    onManualToggleMode = { nextMode ->
+                                                        if (activeLayout.primaryWidgetMode != HomePrimaryWidgetMode.AUTO_CLOCK_MUSIC) {
+                                                            val nextLayout = activeLayout.copy(
+                                                                primaryWidgetMode = if (nextMode == ClockMusicSlotMode.CLOCK) {
+                                                                    HomePrimaryWidgetMode.CLOCK_ONLY
+                                                                } else {
+                                                                    HomePrimaryWidgetMode.MUSIC_ONLY
+                                                                }
+                                                            )
+                                                            onUpdateHomePage1Layout(nextLayout)
+                                                        }
+                                                        onManualPrimaryWidgetToggle(nextMode)
+                                                    },
+                                                    onOpenWidgetSettings = { showWidgetSettingsDialog = true },
+                                                    onHeaderClick = onMediaHeaderClick,
+                                                    onPlayPause = onMediaPlayPause,
+                                                    onPrevious = onMediaPrevious,
+                                                    onNext = onMediaNext,
+                                                    onSeekTo = onMediaSeekTo,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    clockGalleryConfig = widgetDashboardData?.clockGalleryConfig,
+                                                    weatherSnapshot = widgetDashboardData?.weather ?: com.example.widgets.WidgetWeatherSnapshot()
+                                                )
+
+                                                HomePage1CardId.ANDROID_AUTO -> AndroidAutoHomeCard(
+                                                    subLabel = androidAutoSubLabel,
+                                                    availableWidth = shortcutCardWidth,
+                                                    availableHeight = cardsAreaHeight,
+                                                    isCompact = tightShortcut,
+                                                    onClick = { if (!isHomeEditMode) onAndroidAutoClick() else selectedEditCard = cardId },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+
+                                                HomePage1CardId.APPLE_CARPLAY -> AppleCarPlayHomeCard(
+                                                    subLabel = appleCarPlaySubLabel,
+                                                    availableWidth = shortcutCardWidth,
+                                                    availableHeight = cardsAreaHeight,
+                                                    isCompact = tightShortcut,
+                                                    onClick = { if (!isHomeEditMode) onAppleCarPlayClick() else selectedEditCard = cardId },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+
+                                                HomePage1CardId.RADIO -> RadioHomeCard(
+                                                    subLabel = radioSubLabel,
+                                                    availableWidth = shortcutCardWidth,
+                                                    availableHeight = cardsAreaHeight,
+                                                    isCompact = tightShortcut,
+                                                    onClick = { if (!isHomeEditMode) onRadioClick() else selectedEditCard = cardId },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+
+                                                HomePage1CardId.PHONE -> PhoneHomeCard(
+                                                    subLabel = phoneSubLabel,
+                                                    availableWidth = shortcutCardWidth,
+                                                    availableHeight = cardsAreaHeight,
+                                                    isCompact = tightShortcut,
+                                                    onClick = { if (!isHomeEditMode) onPhoneClick() else selectedEditCard = cardId },
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+
+                                            if (isHomeEditMode) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopCenter)
+                                                        .padding(top = 6.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(palette.panelTop.copy(alpha = 0.94f))
+                                                        .border(1.dp, palette.accent.copy(alpha = 0.45f), RoundedCornerShape(50)),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    IconButton(
+                                                        onClick = { playUiClick(); reorderByDelta(cardId, -1) },
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .testTag("home_edit_move_left_${cardId.key}")
+                                                    ) {
+                                                        Icon(AutoDeckKiaNavGlyphs.chevronLeft(), contentDescription = "Move left", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                                                    }
+                                                    if (cardId.canRemove) {
+                                                        IconButton(
+                                                            onClick = {
+                                                                playUiClick()
+                                                                draftPage1Layout = draftPage1Layout.copy(
+                                                                    hiddenCards = draftPage1Layout.hiddenCards + cardId
+                                                                )
+                                                            },
+                                                            modifier = Modifier
+                                                                .minimumInteractiveComponentSize()
+                                                                .testTag("home_edit_remove_${cardId.key}")
+                                                        ) {
+                                                            Icon(AutoDeckKiaNavGlyphs.close(), contentDescription = "Remove card", tint = palette.errorCoral, modifier = Modifier.size(15.dp))
+                                                        }
+                                                    }
+                                                    IconButton(
+                                                        onClick = { playUiClick(); reorderByDelta(cardId, 1) },
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .testTag("home_edit_move_right_${cardId.key}")
+                                                    ) {
+                                                        Icon(AutoDeckKiaNavGlyphs.chevronRight(), contentDescription = "Move right", tint = palette.textPrimary, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                // Adaptive two-tier layout for narrow or portrait aspect ratios
+                                val rowHeight = ((cardsAreaHeight - cardGap) / 2f).coerceAtLeast(130.dp)
+                                val secondaryCards = visibleCards.filterNot { it == HomePage1CardId.PRIMARY_WIDGET }
+                                val shortcutWidth = ((contentWidth - cardGap * (secondaryCards.size - 1).coerceAtLeast(0)) / secondaryCards.size.coerceAtLeast(1).toFloat()).coerceAtLeast(72.dp)
+                                val tightShortcut = rowHeight < 220.dp || shortcutWidth < 130.dp
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(cardGap)
+                                ) {
+                                    PrimaryDashboardWidgetCard(
+                                        displayMode = effectivePrimaryMode,
+                                        analogClockStyleConfig = analogClockStyleConfig,
+                                        musicCustomization = musicPlayerCustomization,
+                                        mediaState = mediaState,
+                                        availableWidth = contentWidth,
+                                        availableHeight = rowHeight,
+                                        isCompact = true,
+                                        isEditMode = isHomeEditMode,
+                                        onManualToggleMode = onManualPrimaryWidgetToggle,
+                                        onOpenWidgetSettings = { showWidgetSettingsDialog = true },
+                                        onHeaderClick = onMediaHeaderClick,
+                                        onPlayPause = onMediaPlayPause,
+                                        onPrevious = onMediaPrevious,
+                                        onNext = onMediaNext,
+                                        onSeekTo = onMediaSeekTo,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(0.52f),
+                                        clockGalleryConfig = widgetDashboardData?.clockGalleryConfig,
+                                        weatherSnapshot = widgetDashboardData?.weather ?: com.example.widgets.WidgetWeatherSnapshot()
+                                    )
+
+                                    if (secondaryCards.isNotEmpty()) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .weight(0.48f),
+                                            horizontalArrangement = Arrangement.spacedBy(cardGap)
+                                        ) {
+                                            secondaryCards.forEach { cardId ->
+                                                val w = 1f / secondaryCards.size.toFloat()
+                                                when (cardId) {
+                                                    HomePage1CardId.ANDROID_AUTO -> AndroidAutoHomeCard(
+                                                        subLabel = androidAutoSubLabel, availableWidth = shortcutWidth, availableHeight = rowHeight, isCompact = tightShortcut, onClick = onAndroidAutoClick, modifier = Modifier.weight(w).fillMaxHeight()
+                                                    )
+                                                    HomePage1CardId.APPLE_CARPLAY -> AppleCarPlayHomeCard(
+                                                        subLabel = appleCarPlaySubLabel, availableWidth = shortcutWidth, availableHeight = rowHeight, isCompact = tightShortcut, onClick = onAppleCarPlayClick, modifier = Modifier.weight(w).fillMaxHeight()
+                                                    )
+                                                    HomePage1CardId.RADIO -> RadioHomeCard(
+                                                        subLabel = radioSubLabel, availableWidth = shortcutWidth, availableHeight = rowHeight, isCompact = tightShortcut, onClick = onRadioClick, modifier = Modifier.weight(w).fillMaxHeight()
+                                                    )
+                                                    HomePage1CardId.PHONE -> PhoneHomeCard(
+                                                        subLabel = phoneSubLabel, availableWidth = shortcutWidth, availableHeight = rowHeight, isCompact = tightShortcut, onClick = onPhoneClick, modifier = Modifier.weight(w).fillMaxHeight()
+                                                    )
+                                                    HomePage1CardId.PRIMARY_WIDGET -> Unit
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        }
+                    } else if (pageIndex == 1) {
+                        val effectiveWidgetData = widgetDashboardData ?: WidgetDashboardDataSnapshot(
+                            systemStatus = systemStatus,
+                            volumeState = volumeState,
+                            mediaState = mediaState,
+                            vehicleProfile = vehicleProfile
+                        )
+                        val effectiveWidgetActions = if (widgetDashboardData != null) {
+                            widgetDashboardActions
+                        } else {
+                            WidgetDashboardActions(
+                                onOpenVehicleCare = onOpenVehicleCare,
+                                onOpenDocumentCentre = onOpenDocumentCentre,
+                                onOpenInfoMaintenance = onOpenVehicleMaintenance,
+                                onOpenMusic = onOpenMusicSources,
+                                onPlayPauseMusic = onMediaPlayPause,
+                                onNextTrack = onMediaNext,
+                                onOpenConnectivity = onHeaderBluetoothClick,
+                                onToggleWifi = onToggleWifiQuickControl,
+                                onOpenHotspot = onOpenHotspotSettings,
+                                onToggleMute = onToggleVolumeMute,
+                                onTriggerVoice = onVoiceMicClick,
+                                onOpenNotifications = onNotificationsClick
+                            )
+                        }
+                        WidgetDashboardScreen(
+                            placements = widgetDashboardPlacements,
+                            themeMode = widgetDashboardThemeMode,
+                            data = effectiveWidgetData,
+                            actions = effectiveWidgetActions,
+                            onBack = {
+                                coroutineScope.launch { pagerState.animateScrollToPage(0) }
                             },
-                            cardGap = cardGap,
-                            isEqualizerActive = isEqualizerActive,
-                            isVoiceListening = isVoiceListening,
+                            onAddWidget = { type -> onAddDashboardWidget(type, type.defaultSpan) },
+                            onAddWidgetWithSize = onAddDashboardWidget,
+                            onRemoveWidget = onRemoveDashboardWidget,
+                            onMoveWidget = onMoveDashboardWidget,
+                            onCycleWidgetSize = onCycleDashboardWidgetSize,
+                            onSelectThemeMode = onSelectWidgetThemeMode,
+                            onResetLayout = onResetWidgetLayout,
+                            onReplaceWidget = onReplaceDashboardWidget,
+                            onSaveLayout = onSaveWidgetLayout,
+                            clockMusicPolicy = clockMusicPolicy,
+                            onUpdateClockMusicPolicy = onUpdateClockMusicPolicy,
+                            analogClockStyleConfig = analogClockStyleConfig,
+                            onUpdateAnalogClockStyleConfig = onUpdateAnalogClockStyleConfig,
+                            musicPlayerCustomization = musicPlayerCustomization,
+                            onUpdateMusicPlayerCustomization = onUpdateMusicPlayerCustomization,
+                            sharedClockMusicSlotMode = primaryWidgetMode,
+                            onSharedClockMusicToggle = onManualPrimaryWidgetToggle,
+                            onSaveSmartStackConfig = onSaveSmartStackConfig,
+                            isEmbeddedInPager = true,
+                            onDragActiveChange = { isWidgetPageEditing = it },
+                            modifier = Modifier.fillMaxSize(),
+                            clockGalleryConfig = effectiveWidgetData.clockGalleryConfig,
+                            onUpdateClockGalleryConfig = onUpdateClockGalleryConfig,
+                            onOpenWidgetStudio = onOpenWidgetStudio
+                        )
+                    } else if (pageIndex == 2) {
+                        MyCretaStudioComingSoonPage(
+                            vehicleProfile = vehicleProfile,
                             isCompactHeight = isCompactHeight,
+                            onOpenVehicleCare = {
+                                showVolumePopup = false
+                                onOpenVehicleCare()
+                            },
+                            onOpenServiceHistory = {
+                                showVolumePopup = false
+                                onOpenVehicleMaintenance()
+                            },
+                            onOpenDocuments = {
+                                showVolumePopup = false
+                                onOpenDocumentCentre()
+                            },
+                            onEditProfile = {
+                                showVolumePopup = false
+                                onEditVehicleProfile()
+                            },
+                            onOpenBudget = {
+                                showVolumePopup = false
+                                onOpenBudgetDashboard()
+                            },
+                            onOpenMileage = {
+                                showVolumePopup = false
+                                onOpenMileageStudio()
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else if (pageIndex == 3) {
+                        val utilShortcuts = remember(smartShortcutConfig) {
+                            smartShortcutConfig.shortcutsForArea(com.example.launcher.DashboardShortcutArea.UTILITIES_BAR)
+                        }
+                        if (utilShortcuts.isEmpty() || onLaunchManagedShortcut == null) {
+                            HomePage2UtilitiesGrid(
+                                resolveInstalledApp = resolvePage2InstalledApp,
+                                onTileClick = { tileId ->
+                                    showVolumePopup = false
+                                    onPage2TileClick(tileId)
+                                },
+                                cardGap = cardGap,
+                                isEqualizerActive = isEqualizerActive,
+                                isVoiceListening = isVoiceListening,
+                                isCompactHeight = isCompactHeight,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                HomePage2UtilitiesGrid(
+                                    resolveInstalledApp = resolvePage2InstalledApp,
+                                    onTileClick = { tileId ->
+                                        showVolumePopup = false
+                                        onPage2TileClick(tileId)
+                                    },
+                                    cardGap = cardGap,
+                                    isEqualizerActive = isEqualizerActive,
+                                    isVoiceListening = isVoiceListening,
+                                    isCompactHeight = isCompactHeight,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                )
+                                com.example.ui.shortcuts.DashboardPinnedShortcutStrip(
+                                    shortcuts = utilShortcuts,
+                                    installedApps = installedApps,
+                                    testTagPrefix = "apps_page_pinned",
+                                    onLaunchShortcut = onLaunchManagedShortcut
+                                )
+                            }
+                        }
+                    } else {
+                        CarInformationHomePage(
+                            vehicleProfile = vehicleProfile,
+                            isCompactHeight = isCompactHeight,
+                            onEditVehicleProfile = {
+                                showVolumePopup = false
+                                onEditVehicleProfile()
+                            },
+                            onOpenMaintenance = {
+                                showVolumePopup = false
+                                onOpenVehicleMaintenance()
+                            },
+                            onOpenDocumentCentre = {
+                                showVolumePopup = false
+                                onOpenDocumentCentre()
+                            },
+                            onOpenReminderSettings = {
+                                showVolumePopup = false
+                                onOpenExpiryReminderSettings()
+                            },
+                            onRenewOrUpdateDocument = onRenewOrUpdateDocument,
+                            onAddCustomDocument = onAddCustomDocument,
+                            onImportAttachment = onImportDocumentAttachment,
+                            onSetDocumentReminderDays = onSetDocumentReminderDays,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
                 }
             }
 
-            // ELEGANT PAGE INDICATOR DOTS (swipe or tap to navigate between Page 1 and Page 2)
+            // Optional pinned Home Strip (rendered strictly when user pins shortcuts to HOME_DOCK)
+            val homeDockShortcuts = remember(smartShortcutConfig) {
+                smartShortcutConfig.shortcutsForArea(com.example.launcher.DashboardShortcutArea.HOME_DOCK)
+            }
+            if (pagerState.currentPage == 0 && homeDockShortcuts.isNotEmpty() && onLaunchManagedShortcut != null) {
+                com.example.ui.shortcuts.DashboardPinnedShortcutStrip(
+                    shortcuts = homeDockShortcuts,
+                    installedApps = installedApps,
+                    testTagPrefix = "home_dock_pinned",
+                    onLaunchShortcut = onLaunchManagedShortcut,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
+            // ELEGANT PAGE INDICATOR DOTS (swipe or tap to navigate across Pages 0..4)
+            val docAlertCount = remember(vehicleProfile) {
+                com.example.data.VehicleCareHealthCalculator.computeLocalSummary(vehicleProfile).attentionCount
+            }
             HomePageIndicatorRow(
                 currentPage = pagerState.currentPage,
-                pageCount = 2,
+                pageCount = 5,
+                page4HasAlert = docAlertCount > 0,
                 onSelectPage = { targetPage ->
                     if (targetPage != pagerState.currentPage) {
                         playUiClick()
@@ -507,7 +1147,7 @@ fun DashboardScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Mic,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                                 contentDescription = stringResource(R.string.cd_voice_mic_button),
                                 tint = if (isVoiceListening) palette.accent else palette.onButtonSurface,
                                 modifier = Modifier.size(if (isCompactHeight) 24.dp else 26.dp)
@@ -552,7 +1192,7 @@ fun DashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Explore,
+                            imageVector = AutoDeckKiaNavGlyphs.compass(),
                             contentDescription = stringResource(R.string.cd_compass_button),
                             tint = palette.onButtonSurface,
                             modifier = Modifier.size(if (isCompactHeight) 24.dp else 26.dp)
@@ -606,7 +1246,7 @@ fun DashboardScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Notifications,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.bell(muted = false),
                                     contentDescription = stringResource(R.string.cd_notifications_button),
                                     tint = palette.onButtonSurface,
                                     modifier = Modifier.size(if (isCompactHeight) 22.dp else 24.dp)
@@ -721,7 +1361,7 @@ fun DashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.LibraryMusic,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
                             contentDescription = stringResource(R.string.cd_open_usb_music_player),
                             tint = if (isMusicActive) palette.accent else palette.onButtonSurface,
                             modifier = Modifier.size(if (isCompactHeight) 22.dp else 24.dp)
@@ -775,7 +1415,7 @@ fun DashboardScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                             contentDescription = stringResource(R.string.cd_equalizer_button),
                             tint = if (isEqualizerActive) palette.accent else palette.onButtonSurface,
                             modifier = Modifier.size(if (isCompactHeight) 22.dp else 24.dp)
@@ -812,11 +1452,11 @@ fun DashboardScreen(
                     ) {
                         val speakerIcon = when {
                             volumeState.isMuted || volumeState.volumePercent == 0 ->
-                                Icons.AutoMirrored.Rounded.VolumeOff
+                                AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
                             volumeState.volumePercent < 45 ->
-                                Icons.AutoMirrored.Rounded.VolumeDown
+                                AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
                             else ->
-                                Icons.AutoMirrored.Rounded.VolumeUp
+                                AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
                         }
                         Icon(
                             imageVector = speakerIcon,
@@ -837,6 +1477,140 @@ fun DashboardScreen(
             onToggleMute = onToggleVolumeMute,
             onDismiss = { showVolumePopup = false }
         )
+
+        if (showWidgetSettingsDialog) {
+            HomeWidgetSettingsDialog(
+                clockMusicPolicy = clockMusicPolicy,
+                layoutConfig = homePage1Layout,
+                onOpenClockStudio = { showClockStudioDialog = true },
+                onOpenMusicStudio = { showMusicStudioDialog = true },
+                onEnterEditLayout = {
+                    draftPage1Layout = homePage1Layout.sanitized()
+                    isHomeEditMode = true
+                },
+                onOpenWidgetLibrary = { onWidgetsClick?.invoke() },
+                onUpdateClockMusicPolicy = onUpdateClockMusicPolicy,
+                onRestoreHiddenCards = {
+                    onUpdateHomePage1Layout(homePage1Layout.copy(hiddenCards = emptySet()))
+                },
+                onResetDefaultLayout = {
+                    draftPage1Layout = HomePage1LayoutConfig()
+                    onResetHomePage1Layout()
+                },
+                onDismiss = { showWidgetSettingsDialog = false },
+                onOpenLayoutSwitcher = onOpenLayoutSwitcher,
+                onOpenDashboardStudio = onOpenDashboardStudio
+            )
+        }
+
+        if (showClockStudioDialog) {
+            ClockStudioDialog(
+                initialConfig = analogClockStyleConfig,
+                onApply = { cfg ->
+                    onUpdateAnalogClockStyleConfig(cfg)
+                    showClockStudioDialog = false
+                },
+                onDismiss = { showClockStudioDialog = false },
+                onOpenClockGallery = {
+                    showClockStudioDialog = false
+                    showClockGalleryDialog = true
+                }
+            )
+        }
+
+        if (showClockGalleryDialog) {
+            ClockGalleryDialog(
+                initialConfig = widgetDashboardData?.clockGalleryConfig ?: ClockGalleryConfig(),
+                weatherSnapshot = widgetDashboardData?.weather ?: com.example.widgets.WidgetWeatherSnapshot(),
+                onApply = { cfg ->
+                    onUpdateClockGalleryConfig(cfg)
+                    showClockGalleryDialog = false
+                },
+                onDismiss = { showClockGalleryDialog = false }
+            )
+        }
+
+        if (showMusicStudioDialog) {
+            MusicPlayerStudioDialog(
+                initialCustomization = musicPlayerCustomization,
+                liveMediaState = mediaState,
+                onApply = { cfg ->
+                    onUpdateMusicPlayerCustomization(cfg)
+                    showMusicStudioDialog = false
+                },
+                onDismiss = { showMusicStudioDialog = false }
+            )
+        }
+
+        QuickSettingsPanelOverlay(
+            visible = showQuickSettings,
+            systemStatus = systemStatus,
+            volumeState = volumeState,
+            brightnessState = brightnessState,
+            currentThemeId = currentThemeId,
+            onDismiss = { showQuickSettings = false },
+            onToggleDayNightTheme = { onToggleDayNightTheme?.invoke() },
+            onSelectObsidianTheme = { onSelectObsidianTheme?.invoke() },
+            onBrightnessChange = onBrightnessChange,
+            onRequestWriteSettings = onRequestWriteSettings,
+            onToggleWifi = onToggleWifiQuickControl,
+            onOpenBluetooth = onHeaderBluetoothClick,
+            onOpenHotspot = onOpenHotspotSettings,
+            onToggleMute = onToggleVolumeMute,
+            onOpenInstalledApps = onHeaderMenuClick,
+            onOpenWidgets = { onWidgetsClick?.invoke() },
+            onTriggerVoice = onVoiceMicClick,
+            onOpenScreensaver = onPowerClick,
+            onOpenAutoDeckSettings = onOpenAutoDeckSettings,
+            onOpenAndroidSettings = { onOpenAndroidSettings?.invoke() },
+            onOpenSplitScreen = onOpenSplitScreen,
+            onOpenWidgetStudio = onOpenWidgetStudio,
+            onOpenDrivingModes = onOpenDrivingModes,
+            activeDrivingModeLabel = activeDrivingModeLabel,
+            onOpenJourneyJournal = onOpenJourneyJournal,
+            onOpenAmbientStudio = onOpenAmbientStudio,
+            onOpenUsbFileCentre = onOpenUsbFileCentre,
+            onOpenAutomationStudio = onOpenAutomationStudio,
+            onOpenLayoutSwitcher = onOpenLayoutSwitcher,
+            onVolumePercentChange = onVolumePercentChange,
+            onSelectTheme = onSelectTheme,
+            activeDrivingModeId = activeDrivingModeId,
+            onSelectDrivingMode = onSelectDrivingMode,
+            screensaverStatusLabel = screensaverStatusLabel,
+            onOpenDisplaySettings = onOpenDisplaySettings,
+            onOpenSoundSettings = onOpenSoundSettings,
+            onOpenSystemBluetoothSettings = onOpenSystemBluetoothSettings,
+            onOpenMapsShortcut = onOpenMapsShortcut,
+            onOpenMusicShortcut = onOpenMusicSources,
+            onOpenPhoneShortcut = onPhoneClick,
+            onOpenRadioShortcut = onRadioClick,
+            onOpenShortcutManager = onOpenShortcutManager,
+            onOpenScreensaverStudio = onOpenScreensaverStudio,
+            onOpenParkingMemory = onOpenParkingMemory,
+            onOpenPhotoGallery = onOpenPhotoGallery,
+            onOpenMediaLibrary = onOpenMediaLibrary,
+            onOpenStartupStudio = onOpenStartupStudio,
+            onOpenThemeGallery = onOpenThemeGallery,
+            onOpenPerformanceCentre = onOpenPerformanceCentre,
+            onOpenPermissionCentre = onOpenPermissionCentre,
+            onOpenBackupCentre = onOpenBackupCentre,
+            onOpenDisplayCalibration = onOpenDisplayCalibration,
+            onOpenUpdateCentre = onOpenUpdateCentre,
+            onOpenVoiceCustomizer = onOpenVoiceCustomizer,
+            onOpenPassengerMode = onOpenPassengerMode,
+            onOpenDrivingReminders = onOpenDrivingReminders,
+            onOpenSearch = onOpenSearch,
+            onOpenAppUsageDashboard = onOpenAppUsageDashboard,
+            onOpenDeviceManager = onOpenDeviceManager,
+            onOpenWearableManager = onOpenWearableManager,
+            onOpenDriverProfiles = onOpenDriverProfiles,
+            onOpenDashboardStudio = onOpenDashboardStudio,
+            controlCentreShortcuts = remember(smartShortcutConfig) {
+                smartShortcutConfig.shortcutsForArea(com.example.launcher.DashboardShortcutArea.CONTROL_CENTRE)
+            },
+            installedApps = installedApps,
+            onLaunchManagedShortcut = onLaunchManagedShortcut
+        )
     }
 }
 
@@ -844,6 +1618,7 @@ fun DashboardScreen(
 private fun HomePageIndicatorRow(
     currentPage: Int,
     pageCount: Int,
+    page4HasAlert: Boolean = false,
     onSelectPage: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -862,17 +1637,19 @@ private fun HomePageIndicatorRow(
                 label = "page_indicator_width_$index"
             )
             val dotColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    palette.accent
-                } else {
-                    palette.textSecondary.copy(alpha = 0.42f)
+                targetValue = when {
+                    isSelected -> palette.accent
+                    index == 4 && page4HasAlert -> palette.warningAmber.copy(alpha = 0.85f)
+                    else -> palette.textSecondary.copy(alpha = 0.42f)
                 },
                 label = "page_indicator_color_$index"
             )
-            val contentDesc = if (index == 0) {
-                stringResource(R.string.cd_home_page_dashboard)
-            } else {
-                stringResource(R.string.cd_home_page_utilities)
+            val contentDesc = when (index) {
+                0 -> stringResource(R.string.cd_home_page_dashboard)
+                1 -> stringResource(R.string.cd_home_page_widgets)
+                2 -> stringResource(R.string.cd_home_page_creta_studio)
+                3 -> stringResource(R.string.cd_home_page_utilities)
+                else -> stringResource(R.string.cd_home_page_vehicle_care)
             }
 
             Box(
@@ -894,6 +1671,16 @@ private fun HomePageIndicatorRow(
                         .clip(CircleShape)
                         .background(dotColor)
                 )
+                if (index == 4 && page4HasAlert && !isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(palette.errorCoral)
+                            .testTag("home_page_indicator_4_alert_badge")
+                    )
+                }
             }
         }
     }
@@ -1001,6 +1788,7 @@ private fun MusicPlayerCard(
                 ) {
                     val isDemoLabel = mediaState.activeAppLabel.equals("Demo Music", ignoreCase = true)
                     val isUsbLabel = mediaState.activeAppLabel.equals("USB Music", ignoreCase = true)
+                    val isLocalLabel = mediaState.activeAppLabel.equals("Local Music", ignoreCase = true)
                     val detectedExternalType = MediaSessionBridge.classifyExternalAudioSource(
                         mediaState = mediaState,
                         isBluetoothA2dpActive = false,
@@ -1008,6 +1796,7 @@ private fun MusicPlayerCard(
                     )
                     val sourceBadgeLabel = when {
                         isDemoLabel -> stringResource(R.string.media_open_demo_music_badge)
+                        isLocalLabel -> stringResource(R.string.media_open_local_music_badge)
                         isUsbLabel -> stringResource(R.string.media_open_usb_music_badge)
                         detectedExternalType == ExternalAudioSourceType.ANDROID_AUTO ->
                             stringResource(R.string.media_open_android_auto_badge)
@@ -1028,7 +1817,7 @@ private fun MusicPlayerCard(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.LibraryMusic,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(12.dp)
@@ -1040,7 +1829,7 @@ private fun MusicPlayerCard(
                             maxLines = 1
                         )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            imageVector = AutoDeckKiaNavGlyphs.chevronRight(),
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(13.dp)
@@ -1053,7 +1842,10 @@ private fun MusicPlayerCard(
                         stringResource(R.string.media_usb_music_idle_title)
                     }
                     val secondarySubtitle = when {
+                        mediaState.artistName.isNotBlank() && mediaState.albumName.isNotBlank() ->
+                            "${mediaState.artistName} • ${mediaState.albumName}"
                         mediaState.artistName.isNotBlank() -> mediaState.artistName
+                        mediaState.albumName.isNotBlank() -> mediaState.albumName
                         mediaState.isActiveSession && mediaState.activeAppLabel.isNotBlank() ->
                             mediaState.activeAppLabel
                         else -> stringResource(R.string.media_open_usb_music_hint)
@@ -1169,7 +1961,7 @@ private fun MusicPlayerCard(
                         .testTag("media_previous_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FastRewind,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.fastRewind(),
                         contentDescription = stringResource(R.string.cd_previous_track),
                         tint = palette.iconPrimary,
                         modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
@@ -1212,7 +2004,7 @@ private fun MusicPlayerCard(
                         label = "play_pause_icon"
                     ) { playing ->
                         Icon(
-                            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (playing) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
                             contentDescription = stringResource(R.string.cd_play_pause),
                             tint = palette.iconPrimary,
                             modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
@@ -1231,7 +2023,7 @@ private fun MusicPlayerCard(
                         .testTag("media_next_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.FastForward,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.fastForward(),
                         contentDescription = stringResource(R.string.cd_next_track),
                         tint = palette.iconPrimary,
                         modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)

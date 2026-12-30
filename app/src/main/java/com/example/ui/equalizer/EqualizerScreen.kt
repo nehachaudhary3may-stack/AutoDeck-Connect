@@ -27,15 +27,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.SurroundSound
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -100,6 +93,7 @@ fun EqualizerScreen(
     onBandLevelChange: (bandIndex: Int, levelDb: Float) -> Unit,
     onToneChange: (bassDb: Float, midDb: Float, trebleDb: Float) -> Unit,
     onBalanceChange: (Float) -> Unit,
+    onFaderChange: (Float) -> Unit = {},
     onLoudnessChange: (enabled: Boolean, percent: Int) -> Unit,
     onConcertModeEnabledChange: (Boolean) -> Unit,
     onSelectConcertSpace: (ConcertSpacePreset) -> Unit,
@@ -130,6 +124,7 @@ fun EqualizerScreen(
         onBandLevelChange = onBandLevelChange,
         onToneChange = onToneChange,
         onBalanceChange = onBalanceChange,
+        onFaderChange = onFaderChange,
         onLoudnessChange = onLoudnessChange,
         onConcertModeEnabledChange = onConcertModeEnabledChange,
         onSelectConcertSpace = onSelectConcertSpace,
@@ -156,6 +151,7 @@ fun EqualizerScreenContent(
     onBandLevelChange: (bandIndex: Int, levelDb: Float) -> Unit,
     onToneChange: (bassDb: Float, midDb: Float, trebleDb: Float) -> Unit,
     onBalanceChange: (Float) -> Unit,
+    onFaderChange: (Float) -> Unit = {},
     onLoudnessChange: (enabled: Boolean, percent: Int) -> Unit,
     onConcertModeEnabledChange: (Boolean) -> Unit,
     onSelectConcertSpace: (ConcertSpacePreset) -> Unit,
@@ -174,6 +170,8 @@ fun EqualizerScreenContent(
     val playUiClick = LocalUiSoundFeedback.current
     var activeTab by remember { mutableStateOf(EqualizerTab.GRAPHIC_EQ) }
     var showSaveProfileDialog by remember { mutableStateOf(false) }
+    var showSourcesDialog by remember { mutableStateOf(false) }
+    var showProfilesDialog by remember { mutableStateOf(false) }
 
     val config = uiState.config
     val caps = uiState.capabilities
@@ -212,7 +210,7 @@ fun EqualizerScreenContent(
                         .testTag("eq_back_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                         contentDescription = stringResource(R.string.cd_back),
                         tint = palette.iconPrimary,
                         modifier = Modifier.size(26.dp)
@@ -238,6 +236,33 @@ fun EqualizerScreenContent(
                     )
                 }
 
+                // Audio Profiles Studio Button
+                OutlinedButton(
+                    onClick = {
+                        playUiClick()
+                        showProfilesDialog = true
+                    },
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.accent),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("eq_open_profiles_dialog_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.audio_profiles_button),
+                        maxLines = 1
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
                 // Reset to Default Button
                 OutlinedButton(
                     onClick = {
@@ -250,7 +275,7 @@ fun EqualizerScreenContent(
                     modifier = Modifier.testTag("eq_reset_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
+                        imageVector = AutoDeckKiaNavGlyphs.restore(),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -319,7 +344,7 @@ fun EqualizerScreenContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.WarningAmber,
+                            imageVector = AutoDeckKiaNavGlyphs.warning(),
                             contentDescription = null,
                             tint = palette.accent,
                             modifier = Modifier.size(18.dp)
@@ -374,6 +399,14 @@ fun EqualizerScreenContent(
                     }
                 )
 
+                // Sound Studio 2.0 Playback Source & Routing Strip (USB, Local, Bluetooth, AA, CarPlay)
+                SoundStudioSourcesStrip(
+                    activeSource = uiState.activePlaybackSource,
+                    entries = uiState.sourceRoutingEntries,
+                    capabilities = caps,
+                    onInspectSources = { showSourcesDialog = true }
+                )
+
                 // Section Mode Tabs (Graphic EQ | 3D Concert | Deep Bass)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -381,7 +414,7 @@ fun EqualizerScreenContent(
                 ) {
                     EqualizerModeTabButton(
                         label = stringResource(R.string.eq_tab_graphic),
-                        icon = Icons.Rounded.Equalizer,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                         selected = activeTab == EqualizerTab.GRAPHIC_EQ,
                         onClick = {
                             playUiClick()
@@ -392,7 +425,7 @@ fun EqualizerScreenContent(
                     )
                     EqualizerModeTabButton(
                         label = stringResource(R.string.eq_tab_concert),
-                        icon = Icons.Rounded.SurroundSound,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.headphones(filled = false),
                         selected = activeTab == EqualizerTab.CONCERT_3D,
                         badge = if (config.concertModeEnabled) "ON" else null,
                         onClick = {
@@ -404,7 +437,7 @@ fun EqualizerScreenContent(
                     )
                     EqualizerModeTabButton(
                         label = stringResource(R.string.eq_tab_bass),
-                        icon = Icons.Rounded.Speaker,
+                        icon = AutoDeckKiaVehicleMediaGlyphs.speaker(),
                         selected = activeTab == EqualizerTab.DEEP_BASS,
                         badge = if (config.bassBoostEnabled) "ON" else null,
                         onClick = {
@@ -429,6 +462,7 @@ fun EqualizerScreenContent(
                             onBandLevelChange = onBandLevelChange,
                             onToneChange = onToneChange,
                             onBalanceChange = onBalanceChange,
+                            onFaderChange = onFaderChange,
                             onLoudnessChange = onLoudnessChange
                         )
                         EqualizerTab.CONCERT_3D -> ConcertSoundTabContent(
@@ -458,6 +492,27 @@ fun EqualizerScreenContent(
                     showSaveProfileDialog = false
                     onSaveCustomProfile(name)
                 }
+            )
+        }
+
+        if (showSourcesDialog) {
+            SoundStudioSourceRoutingDialog(
+                entries = uiState.sourceRoutingEntries,
+                activeSource = uiState.activePlaybackSource,
+                capabilities = caps,
+                onDismiss = { showSourcesDialog = false }
+            )
+        }
+
+        if (showProfilesDialog) {
+            AudioProfilesManagerDialog(
+                uiState = uiState,
+                onSelectPreset = onSelectPreset,
+                onLoadCustomProfile = onLoadCustomProfile,
+                onDeleteCustomProfile = onDeleteCustomProfile,
+                onSaveCustomClick = { showSaveProfileDialog = true },
+                onResetToDefaults = onResetToDefaults,
+                onDismiss = { showProfilesDialog = false }
             )
         }
     }
@@ -523,9 +578,10 @@ private fun SoundPresetsBar(
                 },
                 trailingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        imageVector = AutoDeckKiaNavGlyphs.close(),
                         contentDescription = "Delete ${profile.name}",
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .size(16.dp)
                             .clickable { onDeleteCustomProfile(profile.id) }
                     )
@@ -548,7 +604,7 @@ private fun SoundPresetsBar(
             modifier = Modifier.testTag("eq_save_custom_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.Add,
+                imageVector = AutoDeckKiaNavGlyphs.add(),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp)
             )
@@ -629,6 +685,7 @@ private fun GraphicEqTabContent(
     onBandLevelChange: (Int, Float) -> Unit,
     onToneChange: (Float, Float, Float) -> Unit,
     onBalanceChange: (Float) -> Unit,
+    onFaderChange: (Float) -> Unit = {},
     onLoudnessChange: (Boolean, Int) -> Unit
 ) {
     val config = uiState.config
@@ -788,6 +845,29 @@ private fun GraphicEqTabContent(
                     UnavailableEffectNotice(
                         message = stringResource(R.string.eq_balance_unavailable),
                         modifier = Modifier.testTag("eq_balance_unavailable")
+                    )
+                }
+
+                // Front / Rear Fader (multi-channel only; honest MCU disclosure on 2-channel stereo)
+                if (caps.supportsFader) {
+                    val faderLabel = when {
+                        config.fader < -0.05f -> "${stringResource(R.string.eq_fader_front)} ${(-config.fader * 100).roundToInt()}%"
+                        config.fader > 0.05f -> "${stringResource(R.string.eq_fader_rear)} ${(config.fader * 100).roundToInt()}%"
+                        else -> stringResource(R.string.eq_fader_center)
+                    }
+                    LabeledAudioSlider(
+                        label = stringResource(R.string.eq_fader_title),
+                        valueLabel = faderLabel,
+                        value = config.fader,
+                        valueRange = -1f..1f,
+                        enabled = config.masterEnabled,
+                        onValueChange = { onFaderChange((it * 20f).roundToInt() / 20f) },
+                        testTag = "eq_fader_slider"
+                    )
+                } else {
+                    UnavailableEffectNotice(
+                        message = stringResource(R.string.eq_fader_mcu_note, caps.outputChannelCount),
+                        modifier = Modifier.testTag("eq_fader_mcu_notice")
                     )
                 }
 

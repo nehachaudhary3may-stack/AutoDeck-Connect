@@ -31,9 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.VerifiedUser
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -83,7 +82,8 @@ import com.example.ui.theme.OemPureWhite
 fun SafetyReminderOverlay(
     isVoiceReading: Boolean,
     onContinueToHome: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    customNote: String = ""
 ) {
     val playUiClick = LocalUiSoundFeedback.current
 
@@ -146,7 +146,7 @@ fun SafetyReminderOverlay(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.VerifiedUser,
+                            imageVector = AutoDeckKiaNavGlyphs.shield(filled = true),
                             contentDescription = stringResource(R.string.cd_safety_shield),
                             tint = OemAccentBlue,
                             modifier = Modifier.size(if (isCompactHeight) 25.dp else 30.dp)
@@ -232,6 +232,28 @@ fun SafetyReminderOverlay(
                         .testTag("stage3_safety_paragraph_3")
                 )
 
+                if (customNote.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 10.dp else 14.dp))
+                    Surface(
+                        color = OemAccentBlueContainer.copy(alpha = 0.42f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, OemAccentBlue.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = customNote.trim(),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Medium
+                            ),
+                            color = OemMutedIce,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .testTag("stage3_safety_custom_note")
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 16.dp else 24.dp))
 
                 // Bottom row: subtle voice status indicator (if reading aloud) + Continue button
@@ -252,7 +274,7 @@ fun SafetyReminderOverlay(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
                                     contentDescription = null,
                                     tint = OemAccentBlue,
                                     modifier = Modifier.size(18.dp)

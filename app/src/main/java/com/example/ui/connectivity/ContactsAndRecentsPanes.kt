@@ -19,18 +19,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallMade
-import androidx.compose.material.icons.automirrored.rounded.CallMissed
-import androidx.compose.material.icons.automirrored.rounded.CallReceived
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -90,7 +80,7 @@ fun ContactsPane(
     ) {
         if (!state.hasPermission) {
             PermissionPromptBox(
-                icon = Icons.Rounded.Contacts,
+                icon = AutoDeckKiaVehicleMediaGlyphs.contacts(),
                 title = stringResource(R.string.connectivity_contacts_perm_title),
                 description = stringResource(R.string.connectivity_contacts_perm_desc),
                 buttonLabel = stringResource(R.string.connectivity_contacts_grant),
@@ -120,7 +110,7 @@ fun ContactsPane(
                             )
                         },
                         leadingIcon = {
-                            Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.textSecondary)
+                            Icon(AutoDeckKiaNavGlyphs.search(), contentDescription = null, tint = palette.textSecondary)
                         },
                         trailingIcon = {
                             if (state.searchQuery.isNotEmpty()) {
@@ -129,7 +119,7 @@ fun ContactsPane(
                                     onSearchQueryChange("")
                                 }) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Close,
+                                        imageVector = AutoDeckKiaNavGlyphs.close(),
                                         contentDescription = stringResource(R.string.cd_clear_search),
                                         tint = palette.textSecondary
                                     )
@@ -176,7 +166,7 @@ fun ContactsPane(
                         },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Rounded.Star,
+                                imageVector = AutoDeckKiaNavGlyphs.star(filled = state.favoritesOnly),
                                 contentDescription = null,
                                 tint = if (state.favoritesOnly) Color.White else Color(0xFFFFCA28),
                                 modifier = Modifier.size(16.dp)
@@ -202,7 +192,7 @@ fun ContactsPane(
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = AutoDeckKiaNavGlyphs.refresh(),
                             contentDescription = "Refresh Contacts",
                             tint = palette.iconPrimary
                         )
@@ -291,7 +281,7 @@ private fun ContactListRow(
                 )
                 if (contact.isFavorite) {
                     Icon(
-                        imageVector = Icons.Rounded.Star,
+                        imageVector = AutoDeckKiaNavGlyphs.star(filled = true),
                         contentDescription = null,
                         tint = Color(0xFFFFCA28),
                         modifier = Modifier.size(16.dp)
@@ -327,7 +317,7 @@ private fun ContactListRow(
                 .minimumInteractiveComponentSize()
                 .testTag("contact_call_${contact.id}")
         ) {
-            Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AutoDeckKiaVehicleMediaGlyphs.phone(), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.connectivity_dialer_call))
         }
@@ -358,7 +348,7 @@ fun RecentCallsPane(
     ) {
         if (!state.hasPermission) {
             PermissionPromptBox(
-                icon = Icons.Rounded.History,
+                icon = AutoDeckKiaNavGlyphs.history(),
                 title = stringResource(R.string.connectivity_recents_perm_title),
                 description = stringResource(R.string.connectivity_recents_perm_desc),
                 buttonLabel = stringResource(R.string.connectivity_recents_grant),
@@ -422,7 +412,7 @@ fun RecentCallsPane(
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            imageVector = AutoDeckKiaNavGlyphs.refresh(),
                             contentDescription = "Refresh Call History",
                             tint = palette.iconPrimary
                         )
@@ -472,11 +462,11 @@ private fun RecentCallRow(
     val playUiClick = LocalUiSoundFeedback.current
 
     val (dirIcon, dirColor, dirLabel) = when (entry.direction) {
-        CallDirection.INCOMING -> Triple(Icons.AutoMirrored.Rounded.CallReceived, Color(0xFF4CD97B), "Incoming")
-        CallDirection.OUTGOING -> Triple(Icons.AutoMirrored.Rounded.CallMade, Color(0xFF56CCF2), "Outgoing")
-        CallDirection.MISSED -> Triple(Icons.AutoMirrored.Rounded.CallMissed, Color(0xFFFF5C6C), "Missed")
-        CallDirection.REJECTED -> Triple(Icons.Rounded.Block, Color(0xFFFFB74D), "Declined")
-        CallDirection.UNKNOWN -> Triple(Icons.Rounded.Call, palette.textSecondary, "Call")
+        CallDirection.INCOMING -> Triple(AutoDeckKiaVehicleMediaGlyphs.phone(), Color(0xFF4CD97B), "Incoming")
+        CallDirection.OUTGOING -> Triple(AutoDeckKiaVehicleMediaGlyphs.phone(), Color(0xFF56CCF2), "Outgoing")
+        CallDirection.MISSED -> Triple(AutoDeckKiaVehicleMediaGlyphs.callEnd(), Color(0xFFFF5C6C), "Missed")
+        CallDirection.REJECTED -> Triple(AutoDeckKiaNavGlyphs.close(), Color(0xFFFFB74D), "Declined")
+        CallDirection.UNKNOWN -> Triple(AutoDeckKiaVehicleMediaGlyphs.phone(), palette.textSecondary, "Call")
     }
 
     Row(
@@ -550,7 +540,7 @@ private fun RecentCallRow(
                 .minimumInteractiveComponentSize()
                 .testTag("recent_call_dial_${entry.id}")
         ) {
-            Icon(Icons.Rounded.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(AutoDeckKiaVehicleMediaGlyphs.phone(), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.connectivity_dialer_call))
         }

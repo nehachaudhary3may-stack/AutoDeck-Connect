@@ -133,6 +133,9 @@ class TwoPageHomeScreenTest {
 
         composeTestRule.onNodeWithTag("home_page_indicator_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_page_indicator_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_page_indicator_2").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_page_indicator_3").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_page_indicator_4").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_slogan_text").assertIsDisplayed()
     }
 
@@ -192,7 +195,26 @@ class TwoPageHomeScreenTest {
         val p1Gap = p1CarPlay.left.value - p1AndroidAuto.right.value
         val p1AspectRatio = p1Width / p1Height
 
-        // Swipe left from Page 1 -> Page 2
+        // Swipe left once -> Page 1 MUST be the dedicated Widget Dashboard
+        composeTestRule.onNodeWithTag("home_horizontal_pager").performTouchInput {
+            swipeLeft()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("embedded_widget_dashboard_page").assertIsDisplayed()
+
+        // Swipe left again -> Page 2 MUST be My Creta Studio live hero preview (no fake 3D viewer)
+        composeTestRule.onNodeWithTag("home_horizontal_pager").performTouchInput {
+            swipeLeft()
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("creta_studio_coming_soon_page").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("creta_studio_hero_image").assertIsDisplayed()
+        composeTestRule.onNodeWithText("MY CRETA 3D STUDIO").assertIsDisplayed()
+        composeTestRule.onNodeWithText("STUDIO PREVIEW").assertIsDisplayed()
+        composeTestRule.onNodeWithText("3D Slot Ready").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("vehicle_care_3d_viewport").assertDoesNotExist()
+
+        // Swipe left again -> Page 3 is Additional Apps (6 vertical OEM cards)
         composeTestRule.onNodeWithTag("home_horizontal_pager").performTouchInput {
             swipeLeft()
         }
@@ -235,10 +257,10 @@ class TwoPageHomeScreenTest {
 
         // Verify all 6 full app names are displayed without any ellipsis or visual overflow
         val expectedTitles = listOf(
-            "Google Maps",
+            "AutoDeck Maps",
             "Compass",
-            "Audio Equalizer",
-            "Creta Offline Voice Assistant",
+            "Advanced Sound Studio",
+            "Creta Voice",
             "Trip Computer",
             "Video Player"
         )
@@ -272,10 +294,8 @@ class TwoPageHomeScreenTest {
         composeTestRule.waitForIdle()
         assertEquals(HomePage2TileId.defaultOrder, clickedTiles)
 
-        // Swipe right back to Page 1
-        composeTestRule.onNodeWithTag("home_horizontal_pager").performTouchInput {
-            swipeRight()
-        }
+        // Navigate back to Page 1 via indicator
+        composeTestRule.onNodeWithTag("home_page_indicator_0").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("media_panel_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("panel_apple_carplay_button").assertIsDisplayed()
@@ -318,22 +338,22 @@ class TwoPageHomeScreenTest {
         val p1Card = composeTestRule.onNodeWithTag("panel_phone_button").assertIsDisplayed().getBoundsInRoot()
         val p1Height = p1Card.bottom.value - p1Card.top.value
 
-        composeTestRule.onNodeWithTag("home_page_indicator_1").performClick()
+        composeTestRule.onNodeWithTag("home_page_indicator_3").performClick()
         composeTestRule.waitForIdle()
 
         val voiceRect = composeTestRule.onNodeWithTag("page2_tile_creta_voice").assertIsDisplayed().getBoundsInRoot()
         val voiceHeight = voiceRect.bottom.value - voiceRect.top.value
         val voiceWidth = voiceRect.right.value - voiceRect.left.value
-        assertEquals("1024x600 Page 2 card height must match Page 1 height", p1Height, voiceHeight, 1.5f)
-        assertTrue("1024x600 Page 2 card must stay tall vertical portrait", voiceHeight > voiceWidth * 2f)
+        assertEquals("1024x600 Page 3 card height must match Page 1 height", p1Height, voiceHeight, 1.5f)
+        assertTrue("1024x600 Page 3 card must stay tall vertical portrait", voiceHeight > voiceWidth * 2f)
 
         // Ensure longest label never truncates even on 1024x600 head unit
-        val voiceTextNode = composeTestRule.onNodeWithText("Creta Offline Voice Assistant").assertIsDisplayed()
+        val voiceTextNode = composeTestRule.onNodeWithText("Advanced Sound Studio").assertIsDisplayed()
         val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
         voiceTextNode.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult]
             .action?.invoke(results)
         assertTrue(results.isNotEmpty())
-        assertFalse("Creta Offline Voice Assistant must not overflow on 1024x600", results.first().hasVisualOverflow)
+        assertFalse("Advanced Sound Studio must not overflow on 1024x600", results.first().hasVisualOverflow)
         for (line in 0 until results.first().lineCount) {
             assertFalse(results.first().isLineEllipsized(line))
         }
@@ -374,6 +394,14 @@ class TwoPageHomeScreenTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("home_page_indicator_1").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("embedded_widget_dashboard_page").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("home_page_indicator_2").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("creta_studio_coming_soon_page").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("home_page_indicator_3").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("page2_tile_trip_computer").assertIsDisplayed()
 

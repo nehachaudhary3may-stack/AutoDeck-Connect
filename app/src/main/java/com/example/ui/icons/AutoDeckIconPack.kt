@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -43,6 +41,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.example.ui.theme.AutoDeckIconPackConfig
 import com.example.ui.theme.AutoDeckIconStyle
 import com.example.ui.theme.AutoDeckPalette
+import com.example.ui.theme.AutoDeckThemeEngine
 import com.example.ui.theme.AutoDeckThemeId
 import com.example.ui.theme.IconShapePreset
 import com.example.ui.theme.LocalAutoDeckIconPackConfig
@@ -292,6 +291,93 @@ object AutoDeckIconPackEngine {
                 motifColor = Color(0x42D8E8FF),
                 fallbackTint = Color(0xFFF6F9FF)
             )
+
+            AutoDeckIconStyle.OUTLINE_MINIMAL -> {
+                val minimalFilter = ColorMatrix(
+                    if (palette.isLightTheme) {
+                        floatArrayOf(
+                            0.24f, 0.44f, 0.08f, 0f, 18f,
+                            0.25f, 0.46f, 0.09f, 0f, 20f,
+                            0.27f, 0.48f, 0.11f, 0f, 24f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    } else {
+                        floatArrayOf(
+                            0.30f, 0.56f, 0.14f, 0f, 24f,
+                            0.28f, 0.52f, 0.16f, 0f, 22f,
+                            0.32f, 0.58f, 0.20f, 0f, 34f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    }
+                )
+                IconPackFrameSpec(
+                    shape = RoundedCornerShape(14.dp),
+                    innerClipShape = RoundedCornerShape(10.dp),
+                    isCircular = false,
+                    containerTop = palette.panelTop,
+                    containerBottom = palette.panelMid,
+                    borderStart = palette.dividerMuted,
+                    borderEnd = palette.borderSubtle,
+                    borderWidth = 1.25.dp,
+                    innerPadding = 6.dp,
+                    colorFilter = ColorFilter.colorMatrix(minimalFilter),
+                    showInnerRing = false,
+                    motif = IconFrameMotif.NONE,
+                    fallbackTint = palette.iconPrimary
+                )
+            }
+
+            AutoDeckIconStyle.FILLED_SOLID -> {
+                val harmonizedMatrix = ColorMatrix(
+                    if (palette.isLightTheme) {
+                        floatArrayOf(
+                            0.26f, 0.48f, 0.10f, 0f, 16f,
+                            0.27f, 0.49f, 0.12f, 0f, 18f,
+                            0.30f, 0.52f, 0.14f, 0f, 26f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    } else {
+                        floatArrayOf(
+                            0.32f, 0.46f, 0.12f, 0f, 24f,
+                            0.26f, 0.44f, 0.16f, 0f, 18f,
+                            0.36f, 0.56f, 0.24f, 0f, 44f,
+                            0f, 0f, 0f, 1f, 0f
+                        )
+                    }
+                )
+                IconPackFrameSpec(
+                    shape = RoundedCornerShape(15.dp),
+                    innerClipShape = RoundedCornerShape(11.dp),
+                    isCircular = false,
+                    containerTop = palette.accentContainer,
+                    containerBottom = AutoDeckThemeEngine.blendColors(palette.accentContainer, palette.panelMid, 0.35f),
+                    borderStart = palette.accent.copy(alpha = 0.55f),
+                    borderEnd = palette.borderSubtle,
+                    borderWidth = 1.2.dp,
+                    innerPadding = 6.dp,
+                    colorFilter = ColorFilter.colorMatrix(harmonizedMatrix),
+                    showInnerRing = true,
+                    innerRingColor = palette.accentSoft.copy(alpha = 0.25f),
+                    motif = IconFrameMotif.NONE,
+                    fallbackTint = palette.iconPrimary
+                )
+            }
+
+            AutoDeckIconStyle.CUSTOM_UPLOADED -> IconPackFrameSpec(
+                shape = RoundedCornerShape(15.dp),
+                innerClipShape = RoundedCornerShape(11.dp),
+                isCircular = false,
+                containerTop = palette.panelElevated,
+                containerBottom = palette.panelMid,
+                borderStart = palette.accentSoft.copy(alpha = 0.45f),
+                borderEnd = palette.borderSubtle,
+                borderWidth = 1.1.dp,
+                innerPadding = 4.dp,
+                colorFilter = null,
+                showInnerRing = false,
+                motif = IconFrameMotif.NONE,
+                fallbackTint = palette.iconPrimary
+            )
         }
 
         return applyShapePreset(baseSpec, iconStyle, shapePreset)
@@ -457,7 +543,7 @@ fun StyledAppIcon(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Apps,
+                    imageVector = AutoDeckKiaNavGlyphs.gridApps(),
                     contentDescription = contentDescription,
                     tint = spec.fallbackTint,
                     modifier = Modifier.size(24.dp)
@@ -493,6 +579,9 @@ fun StyledPreviewVectorIcon(
         AutoDeckIconStyle.PREMIUM_GOLD_WHITE -> Color(0xFFF6D98B)
         AutoDeckIconStyle.MIDNIGHT_BLUE_WHITE -> Color(0xFFEAF4FF)
         AutoDeckIconStyle.BEIGE_PREMIUM -> Color(0xFF4B3422)
+        AutoDeckIconStyle.OUTLINE_MINIMAL,
+        AutoDeckIconStyle.FILLED_SOLID,
+        AutoDeckIconStyle.CUSTOM_UPLOADED -> palette.iconPrimary
         else -> accentTint
     }
 

@@ -23,20 +23,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AvTimer
-import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.GpsNotFixed
-import androidx.compose.material.icons.rounded.GpsOff
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Route
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.TrendingUp
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -74,8 +64,10 @@ import com.example.trip.TripComputerController
 import com.example.trip.TripComputerMath
 import com.example.trip.TripGpsStatus
 import com.example.trip.TripTelemetryState
+import com.example.ui.components.LocalAutoDeckSosTrigger
 import com.example.ui.components.OemHorizontalAccentDivider
 import com.example.ui.components.OemPanelCard
+import com.example.ui.components.OemSosHeaderButton
 import com.example.ui.theme.LocalAutoDeckTheme
 import com.example.ui.theme.ThemeDecorativeBackground
 import kotlinx.coroutines.delay
@@ -93,6 +85,9 @@ fun TripComputerScreen(
     systemStatus: SystemStatusState,
     onBack: () -> Unit,
     onOpenLocationSettings: () -> Unit,
+    onOpenDriveMode: (() -> Unit)? = null,
+    onOpenJourneyJournal: (() -> Unit)? = null,
+    onSaveTripToJournal: ((com.example.journey.JourneyEntry) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -146,6 +141,9 @@ fun TripComputerScreen(
             locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         },
         onOpenLocationSettings = onOpenLocationSettings,
+        onOpenDriveMode = onOpenDriveMode,
+        onOpenJourneyJournal = onOpenJourneyJournal,
+        onSaveTripToJournal = onSaveTripToJournal,
         modifier = modifier
     )
 }
@@ -159,6 +157,9 @@ fun TripComputerScreenContent(
     onResetTrip: () -> Unit,
     onRequestLocationPermission: () -> Unit,
     onOpenLocationSettings: () -> Unit,
+    onOpenDriveMode: (() -> Unit)? = null,
+    onOpenJourneyJournal: (() -> Unit)? = null,
+    onSaveTripToJournal: ((com.example.journey.JourneyEntry) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
@@ -184,6 +185,18 @@ fun TripComputerScreenContent(
                 onBack = {
                     playUiClick()
                     onBack()
+                },
+                onOpenDriveMode = onOpenDriveMode?.let { callback ->
+                    {
+                        playUiClick()
+                        callback()
+                    }
+                },
+                onOpenJourneyJournal = onOpenJourneyJournal?.let { callback ->
+                    {
+                        playUiClick()
+                        callback()
+                    }
                 }
             )
 
@@ -233,6 +246,17 @@ fun TripComputerScreenContent(
                                 playUiClick()
                                 onResetTrip()
                             },
+                            onSaveTrip = if (onSaveTripToJournal != null) {
+                                {
+                                    playUiClick()
+                                    com.example.journey.JourneyJournalMath.createFromTripTelemetry(
+                                        telemetry = telemetry,
+                                        title = ""
+                                    )?.let { entry ->
+                                        onSaveTripToJournal(entry)
+                                    }
+                                }
+                            } else null,
                             modifier = Modifier
                                 .weight(0.58f)
                                 .fillMaxHeight()
@@ -266,6 +290,17 @@ fun TripComputerScreenContent(
                             playUiClick()
                             onResetTrip()
                         },
+                        onSaveTrip = if (onSaveTripToJournal != null) {
+                            {
+                                playUiClick()
+                                com.example.journey.JourneyJournalMath.createFromTripTelemetry(
+                                    telemetry = telemetry,
+                                    title = ""
+                                )?.let { entry ->
+                                    onSaveTripToJournal(entry)
+                                }
+                            }
+                        } else null,
                         modifier = Modifier
                             .weight(0.54f)
                             .fillMaxWidth()
@@ -282,34 +317,36 @@ private fun TripHeaderBar(
     gpsStatus: TripGpsStatus,
     horizontalPad: androidx.compose.ui.unit.Dp,
     isCompactHeight: Boolean,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenDriveMode: (() -> Unit)? = null,
+    onOpenJourneyJournal: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val (statusLabel, statusColor, statusIcon) = when (gpsStatus) {
         TripGpsStatus.LIVE -> Triple(
             stringResource(R.string.trip_status_live),
             Color(0xFF4CD97B),
-            Icons.Rounded.GpsFixed
+            AutoDeckKiaNavGlyphs.locationPin(filled = true)
         )
         TripGpsStatus.SEARCHING -> Triple(
             stringResource(R.string.trip_status_searching),
             palette.accent,
-            Icons.Rounded.GpsNotFixed
+            AutoDeckKiaNavGlyphs.locationPin(filled = false)
         )
         TripGpsStatus.GPS_DISABLED -> Triple(
             stringResource(R.string.trip_status_disabled),
             Color(0xFFFFB74D),
-            Icons.Rounded.GpsOff
+            AutoDeckKiaNavGlyphs.warning()
         )
         TripGpsStatus.PERMISSION_REQUIRED -> Triple(
             stringResource(R.string.trip_status_permission),
             Color(0xFFFFB74D),
-            Icons.Rounded.GpsOff
+            AutoDeckKiaNavGlyphs.warning()
         )
         TripGpsStatus.GPS_UNAVAILABLE -> Triple(
             stringResource(R.string.trip_status_unavailable),
             Color(0xFFEF9A9A),
-            Icons.Rounded.GpsOff
+            AutoDeckKiaNavGlyphs.warning()
         )
     }
 
@@ -333,7 +370,7 @@ private fun TripHeaderBar(
                     .testTag("trip_back_button")
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                     contentDescription = stringResource(R.string.cd_back),
                     tint = palette.iconPrimary
                 )
@@ -371,14 +408,78 @@ private fun TripHeaderBar(
             }
         }
 
-        Text(
-            text = systemStatus.formattedTime,
-            style = MaterialTheme.typography.titleLarge.copy(
-                fontWeight = FontWeight.Medium,
-                fontFeatureSettings = "tnum"
-            ),
-            color = palette.textPrimary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (onOpenJourneyJournal != null) {
+                OutlinedButton(
+                    onClick = onOpenJourneyJournal,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, palette.borderSubtle),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("trip_open_journal_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.history(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.journey_journal_short),
+                        color = palette.textPrimary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            if (onOpenDriveMode != null) {
+                OutlinedButton(
+                    onClick = onOpenDriveMode,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("trip_drive_mode_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.car(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.drive_mode_title),
+                        color = palette.textPrimary,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            Text(
+                text = systemStatus.formattedTime,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = palette.textPrimary
+            )
+
+            LocalAutoDeckSosTrigger.current?.let { onSos ->
+                OemSosHeaderButton(
+                    onClick = onSos,
+                    showLabel = true,
+                    isCompact = true,
+                    testTag = "trip_sos_button"
+                )
+            }
+        }
     }
 }
 
@@ -498,7 +599,7 @@ private fun SpeedometerCard(
                                 .testTag("trip_location_settings_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Settings,
+                                imageVector = AutoDeckKiaNavGlyphs.settings(),
                                 contentDescription = null,
                                 tint = palette.accent,
                                 modifier = Modifier.size(16.dp)
@@ -550,6 +651,7 @@ private fun TripMetricsColumn(
     isCompact: Boolean,
     onToggleTracking: () -> Unit,
     onResetTrip: () -> Unit,
+    onSaveTrip: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAutoDeckTheme.current
@@ -566,7 +668,7 @@ private fun TripMetricsColumn(
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             TripMetricTile(
-                icon = Icons.Rounded.Route,
+                icon = AutoDeckKiaNavGlyphs.navigation(),
                 label = stringResource(R.string.trip_distance_label),
                 value = String.format(Locale.US, "%.2f km", telemetry.distanceKm),
                 isCompact = isCompact,
@@ -575,7 +677,7 @@ private fun TripMetricsColumn(
                     .fillMaxHeight()
             )
             TripMetricTile(
-                icon = Icons.Rounded.AvTimer,
+                icon = AutoDeckKiaVehicleMediaGlyphs.clock(),
                 label = stringResource(R.string.trip_duration_label),
                 value = TripComputerMath.formatDurationHms(telemetry.elapsedMs),
                 isCompact = isCompact,
@@ -592,7 +694,7 @@ private fun TripMetricsColumn(
             horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             TripMetricTile(
-                icon = Icons.Rounded.Speed,
+                icon = AutoDeckKiaNavGlyphs.trip(),
                 label = stringResource(R.string.trip_avg_speed_label),
                 value = "${telemetry.averageSpeedKmh.roundToInt()} km/h",
                 isCompact = isCompact,
@@ -601,7 +703,7 @@ private fun TripMetricsColumn(
                     .fillMaxHeight()
             )
             TripMetricTile(
-                icon = Icons.Rounded.TrendingUp,
+                icon = AutoDeckKiaNavGlyphs.trip(filled = true),
                 label = stringResource(R.string.trip_max_speed_label),
                 value = "${telemetry.maxSpeedKmh.roundToInt()} km/h",
                 isCompact = isCompact,
@@ -628,7 +730,7 @@ private fun TripMetricsColumn(
                     .testTag("trip_toggle_tracking_button")
             ) {
                 Icon(
-                    imageVector = if (telemetry.isTracking) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = if (telemetry.isTracking) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
@@ -651,7 +753,7 @@ private fun TripMetricsColumn(
                     .testTag("trip_reset_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.RestartAlt,
+                    imageVector = AutoDeckKiaNavGlyphs.restore(),
                     contentDescription = null,
                     tint = palette.textPrimary,
                     modifier = Modifier.size(20.dp)
@@ -662,6 +764,32 @@ private fun TripMetricsColumn(
                     color = palette.textPrimary,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                 )
+            }
+
+            if (onSaveTrip != null) {
+                val canSaveTrip = telemetry.distanceKm > 0f || telemetry.elapsedMs >= 1_000L || telemetry.routePoints.isNotEmpty()
+                OutlinedButton(
+                    onClick = onSaveTrip,
+                    enabled = canSaveTrip,
+                    border = BorderStroke(1.dp, if (canSaveTrip) palette.accent else palette.borderSubtle),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("trip_save_to_journal_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.history(),
+                        contentDescription = "Save trip to Journal",
+                        tint = if (canSaveTrip) palette.accent else palette.textSecondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Save",
+                        color = if (canSaveTrip) palette.accent else palette.textSecondary,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                }
             }
         }
     }

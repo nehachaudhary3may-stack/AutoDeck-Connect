@@ -23,12 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -120,7 +116,7 @@ fun ConcertSpectrumVisualizerCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(18.dp)
@@ -280,7 +276,7 @@ fun ConcertSpectrumVisualizerCard(
                                 modifier = Modifier.testTag("eq_visualizer_permission_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Mic,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -324,7 +320,8 @@ fun VerticalEqBandFader(
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
     bandIndex: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    testTagPrefix: String = "eq_band_slider_"
 ) {
     val palette = LocalAutoDeckTheme.current
     var trackHeightPx by remember { mutableFloatStateOf(1f) }
@@ -339,7 +336,7 @@ fun VerticalEqBandFader(
     Column(
         modifier = modifier
             .semantics { contentDescription = "$frequencyLabel equalizer band $dbFormatted dB" }
-            .testTag("eq_band_slider_$bandIndex"),
+            .testTag("$testTagPrefix$bandIndex"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -452,7 +449,8 @@ fun LabeledAudioSlider(
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
     testTag: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sliderHeight: androidx.compose.ui.unit.Dp = 34.dp
 ) {
     val palette = LocalAutoDeckTheme.current
     Column(modifier = modifier.fillMaxWidth()) {
@@ -489,7 +487,7 @@ fun LabeledAudioSlider(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(sliderHeight)
                 .testTag(testTag)
         )
     }
@@ -513,7 +511,7 @@ fun UnavailableEffectNotice(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Info,
+                imageVector = AutoDeckKiaNavGlyphs.info(),
                 contentDescription = null,
                 tint = palette.textSecondary,
                 modifier = Modifier.size(16.dp)
@@ -545,6 +543,7 @@ fun HardwareCapabilitiesCard(
         "Concert Reverb" to capabilities.supportsReverb,
         "Loudness (+6dB)" to capabilities.supportsLoudnessEnhancer,
         "L/R Balance" to capabilities.supportsBalance,
+        "Front/Rear Fader" to capabilities.supportsFader,
         "Live Spectrum" to capabilities.supportsVisualizer
     )
 
@@ -582,7 +581,7 @@ fun HardwareCapabilitiesCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = if (supported) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                                imageVector = if (supported) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                                 contentDescription = null,
                                 tint = if (supported) palette.accent else palette.textSecondary,
                                 modifier = Modifier.size(13.dp)

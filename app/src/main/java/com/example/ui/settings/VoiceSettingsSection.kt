@@ -21,20 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.RecordVoiceOver
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -108,6 +96,10 @@ fun OfflineVoiceSettingsSection(
     onRefreshAvailabilityClick: () -> Unit,
     onOpenVoiceInputSettingsClick: () -> Unit,
     onTestVoiceRecognitionClick: () -> Unit,
+    activeTtsVoiceLabel: String = "",
+    onMaleVoicePreferredChange: (Boolean) -> Unit = {},
+    onOpenVoiceCustomizerClick: (() -> Unit)? = null,
+    onOpenVoiceFeedbackStudioClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val playUiClick = LocalUiSoundFeedback.current
@@ -145,7 +137,7 @@ fun OfflineVoiceSettingsSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = if (wakeEnabled || pushToTalkEnabled) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                        imageVector = if (wakeEnabled || pushToTalkEnabled) AutoDeckKiaVehicleMediaGlyphs.mic() else AutoDeckKiaVehicleMediaGlyphs.micOff(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(22.dp)
@@ -236,13 +228,19 @@ fun OfflineVoiceSettingsSection(
 
             HorizontalDivider(color = palette.borderSubtle)
 
-            // 5. Voice Response ON/OFF & Volume Slider
+            // 5. Voice Response ON/OFF & Volume Slider + Male Offline Voice Toggle
             VoiceResponseControls(
                 enabled = responseEnabled,
                 volumePercent = preferences.voiceResponseVolumePercent,
+                preferMaleVoice = preferences.ttsMaleVoicePreferred,
+                activeTtsVoiceLabel = activeTtsVoiceLabel,
                 onEnabledChange = { checked ->
                     playUiClick()
                     onVoiceResponseEnabledChange(checked)
+                },
+                onMaleVoicePreferredChange = { checked ->
+                    playUiClick()
+                    onMaleVoicePreferredChange(checked)
                 },
                 onVolumeChange = onVoiceResponseVolumeChange,
                 onVolumePreview = onVoiceResponseVolumePreview
@@ -264,6 +262,18 @@ fun OfflineVoiceSettingsSection(
                 onTestCommandClick = {
                     playUiClick()
                     onTestVoiceRecognitionClick()
+                },
+                onOpenVoiceCustomizerClick = onOpenVoiceCustomizerClick?.let { open ->
+                    {
+                        playUiClick()
+                        open()
+                    }
+                },
+                onOpenVoiceFeedbackStudioClick = onOpenVoiceFeedbackStudioClick?.let { open ->
+                    {
+                        playUiClick()
+                        open()
+                    }
                 }
             )
 
@@ -438,7 +448,7 @@ private fun VoskModelCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = if (modelInfo.isInstalled) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                    imageVector = if (modelInfo.isInstalled) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                     contentDescription = null,
                     tint = if (modelInfo.isInstalled) palette.statusGreen else palette.warningAmber,
                     modifier = Modifier.size(22.dp)
@@ -505,7 +515,7 @@ private fun VoskModelCard(
                         .testTag("settings_vosk_import_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.UploadFile,
+                        imageVector = AutoDeckKiaNavGlyphs.upload(),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -528,7 +538,7 @@ private fun VoskModelCard(
                             .testTag("settings_vosk_remove_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
+                            imageVector = AutoDeckKiaNavGlyphs.delete(),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -589,7 +599,7 @@ private fun OfflineEngineStatusCard(
                     )
                 } else {
                     Icon(
-                        imageVector = if (isActiveGood) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        imageVector = if (isActiveGood) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                         contentDescription = null,
                         tint = if (isActiveGood) palette.statusGreen else palette.warningAmber,
                         modifier = Modifier.size(22.dp)
@@ -635,7 +645,7 @@ private fun OfflineEngineStatusCard(
                         .testTag("settings_voice_recheck_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        imageVector = AutoDeckKiaNavGlyphs.refresh(),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -653,7 +663,7 @@ private fun OfflineEngineStatusCard(
                         .testTag("settings_voice_input_settings_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Settings,
+                        imageVector = AutoDeckKiaNavGlyphs.settings(),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -693,7 +703,7 @@ private fun MicrophonePermissionCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(
-                    imageVector = if (hasMicPermission) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                    imageVector = if (hasMicPermission) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                     contentDescription = null,
                     tint = if (hasMicPermission) palette.statusGreen else palette.warningAmber,
                     modifier = Modifier.size(22.dp)
@@ -774,7 +784,10 @@ private fun MicrophonePermissionCard(
 private fun VoiceResponseControls(
     enabled: Boolean,
     volumePercent: Int,
+    preferMaleVoice: Boolean,
+    activeTtsVoiceLabel: String,
     onEnabledChange: (Boolean) -> Unit,
+    onMaleVoicePreferredChange: (Boolean) -> Unit,
     onVolumeChange: (Int) -> Unit,
     onVolumePreview: () -> Unit
 ) {
@@ -797,6 +810,24 @@ private fun VoiceResponseControls(
             statusTestTag = "settings_voice_response_status",
             switchTestTag = "settings_voice_response_toggle"
         )
+
+        VoiceSwitchCardRow(
+            title = stringResource(R.string.settings_voice_male_tts_title),
+            subtitle = stringResource(R.string.settings_voice_male_tts_desc),
+            checked = preferMaleVoice,
+            onCheckedChange = onMaleVoicePreferredChange,
+            statusTestTag = "settings_voice_male_tts_status",
+            switchTestTag = "settings_voice_male_tts_toggle"
+        )
+
+        if (activeTtsVoiceLabel.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.settings_voice_active_tts_label, activeTtsVoiceLabel),
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textSecondary,
+                modifier = Modifier.testTag("settings_voice_active_tts_label")
+            )
+        }
 
         Surface(
             color = palette.panelElevated.copy(alpha = if (enabled) 0.6f else 0.35f),
@@ -841,9 +872,9 @@ private fun VoiceResponseControls(
                 ) {
                     Icon(
                         imageVector = if (enabled && displayedPercent > 0) {
-                            Icons.AutoMirrored.Rounded.VolumeDown
+                            AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
                         } else {
-                            Icons.AutoMirrored.Rounded.VolumeOff
+                            AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
                         },
                         contentDescription = null,
                         tint = if (enabled) palette.textSecondary else palette.textSecondary.copy(alpha = 0.45f),
@@ -875,7 +906,7 @@ private fun VoiceResponseControls(
                             .testTag("settings_voice_response_volume_slider")
                     )
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
                         contentDescription = null,
                         tint = if (enabled) palette.iconPrimary else palette.textSecondary.copy(alpha = 0.45f),
                         modifier = Modifier.size(20.dp)
@@ -897,7 +928,9 @@ private fun VoiceDiagnosticTestsBlock(
     wakeWordState: WakeWordUiState,
     onToggleMicTestClick: () -> Unit,
     onToggleWakeWordTestClick: () -> Unit,
-    onTestCommandClick: () -> Unit
+    onTestCommandClick: () -> Unit,
+    onOpenVoiceCustomizerClick: (() -> Unit)? = null,
+    onOpenVoiceFeedbackStudioClick: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -921,7 +954,7 @@ private fun VoiceDiagnosticTestsBlock(
                     .testTag("settings_voice_test_mic_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.GraphicEq,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -955,7 +988,7 @@ private fun VoiceDiagnosticTestsBlock(
                     .testTag("settings_voice_test_wake_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.RecordVoiceOver,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1029,7 +1062,7 @@ private fun VoiceDiagnosticTestsBlock(
                 .testTag("settings_voice_test_button")
         ) {
             Icon(
-                imageVector = Icons.Rounded.Mic,
+                imageVector = AutoDeckKiaVehicleMediaGlyphs.mic(),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp)
             )
@@ -1040,6 +1073,62 @@ private fun VoiceDiagnosticTestsBlock(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+
+        if (onOpenVoiceCustomizerClick != null) {
+            OutlinedButton(
+                onClick = onOpenVoiceCustomizerClick,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("settings_voice_open_customizer_button")
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaNavGlyphs.edit(),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.voice_customizer_open_cta),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (onOpenVoiceFeedbackStudioClick != null) {
+            OutlinedButton(
+                onClick = onOpenVoiceFeedbackStudioClick,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("settings_voice_open_studio_button")
+            ) {
+                Icon(
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.voice_studio_open_full_cta),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

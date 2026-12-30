@@ -136,6 +136,23 @@ data class UsbMusicPlaybackState(
         }
 }
 
+enum class MusicSourceFilter(val key: String) {
+    ALL("all"),
+    USB_DRIVE("usb"),
+    LOCAL_DEVICE("local");
+
+    fun matches(origin: MusicSourceOrigin): Boolean = when (this) {
+        ALL -> true
+        USB_DRIVE -> origin == MusicSourceOrigin.USB_DRIVE || origin == MusicSourceOrigin.DEMO_TEST
+        LOCAL_DEVICE -> origin == MusicSourceOrigin.INTERNAL_STORAGE || origin == MusicSourceOrigin.SINGLE_FILE
+    }
+
+    companion object {
+        fun fromKey(key: String?): MusicSourceFilter =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: ALL
+    }
+}
+
 /**
  * Complete immutable UI state for the native AutoDeck USB Music Player.
  */
@@ -150,19 +167,52 @@ data class UsbMusicUiState(
     val favouriteUris: Set<String> = emptySet(),
     val selectedSection: MusicLibrarySection = MusicLibrarySection.ALL_SONGS,
     val selectedGroupKey: String? = null,
+    val sourceFilter: MusicSourceFilter = MusicSourceFilter.ALL,
     val playback: UsbMusicPlaybackState = UsbMusicPlaybackState(),
     val isScanning: Boolean = false,
     val statusNotice: String? = null,
     val isEmulatorEnvironment: Boolean = false,
     val isDemoModeActive: Boolean = false
 ) {
+    val filteredTracks: List<UsbAudioTrack>
+        get() = if (sourceFilter == MusicSourceFilter.ALL) {
+            allTracks
+        } else {
+            allTracks.filter { sourceFilter.matches(it.origin) }
+        }
+
+    val filteredFolders: List<MusicFolderGroup>
+        get() = if (sourceFilter == MusicSourceFilter.ALL) {
+            folders
+        } else {
+            UsbMusicLibraryRepository.buildFolderGroups(filteredTracks)
+        }
+
+    val filteredAlbums: List<MusicAlbumGroup>
+        get() = if (sourceFilter == MusicSourceFilter.ALL) {
+            albums
+        } else {
+            UsbMusicLibraryRepository.buildAlbumGroups(filteredTracks)
+        }
+
+    val filteredArtists: List<MusicArtistGroup>
+        get() = if (sourceFilter == MusicSourceFilter.ALL) {
+            artists
+        } else {
+            UsbMusicLibraryRepository.buildArtistGroups(filteredTracks)
+        }
+
     val recentlyPlayedTracks: List<UsbAudioTrack>
         get() {
             if (recentlyPlayedUris.isEmpty()) return emptyList()
-            val byUri = allTracks.associateBy { it.uriString }
+            val byUri = filteredTracks.associateBy { it.uriString }
             return recentlyPlayedUris.mapNotNull { byUri[it] }
         }
 
     val favouriteTracks: List<UsbAudioTrack>
-        get() = allTracks.filter { it.uriString in favouriteUris }
+        get() = filteredTracks.filter { it.uriString in favouriteUris }
+
+    val localTrackCount: Int
+        get() = allTracks.count { MusicSourceFilter.LOCAL_DEVICE.matches(it.origin) }
 }
+

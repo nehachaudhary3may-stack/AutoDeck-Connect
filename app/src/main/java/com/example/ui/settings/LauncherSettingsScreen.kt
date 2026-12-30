@@ -27,30 +27,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,6 +81,8 @@ import com.example.data.WelcomeVideoSource
 import com.example.launcher.InstalledApp
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
+import com.example.ui.ambient.DynamicClockStyle
+import com.example.ui.ambient.ScreensaverThemeMode
 import com.example.ui.components.OemPanelCard
 import com.example.ui.components.OemTopStatusBar
 import com.example.ui.drawer.AppDrawableIcon
@@ -169,8 +150,16 @@ fun LauncherSettingsScreen(
     onRefreshVoiceAvailabilityClick: () -> Unit = {},
     onOpenVoiceInputSettingsClick: () -> Unit = {},
     onTestVoiceRecognitionClick: () -> Unit = {},
+    activeTtsVoiceLabel: String = "",
+    onMaleVoicePreferredChange: (Boolean) -> Unit = {},
+    onOpenVoiceCustomizerClick: (() -> Unit)? = null,
+    onOpenVoiceFeedbackStudioClick: (() -> Unit)? = null,
     onApplyTheme: (AutoDeckThemeId, Boolean) -> Unit = { _, _ -> },
     onApplyCustomTheme: (CustomThemeColors) -> Unit = {},
+    onImportWallpaper: (Uri) -> Unit = {},
+    onClearWallpaper: () -> Unit = {},
+    onWallpaperDimChange: (Int) -> Unit = {},
+    onResetThemeToDefault: () -> Unit = {},
     onApplyIconPack: (AutoDeckIconStyle, IconSizePreset, IconShapePreset) -> Unit = { _, _, _ -> },
     onSelectIconSize: (IconSizePreset) -> Unit = {},
     onSelectIconShape: (IconShapePreset) -> Unit = {},
@@ -184,8 +173,40 @@ fun LauncherSettingsScreen(
     onEqConcertModeEnabledChange: (Boolean) -> Unit = {},
     onEqBassBoostEnabledChange: (Boolean) -> Unit = {},
     onEqPresetSelected: (SoundPreset) -> Unit = {},
+    onEqBandLevelChange: (Int, Float) -> Unit = { _, _ -> },
+    onEqToneChange: (Float, Float, Float) -> Unit = { _, _, _ -> },
     onOpenEqualizerClick: () -> Unit = {},
     onEqRestoreDefaultsClick: () -> Unit = {},
+    onEditVehicleProfileClick: () -> Unit = {},
+    onResetVehicleProfileClick: () -> Unit = {},
+    onScreensaverClockStyleChange: (DynamicClockStyle) -> Unit = {},
+    onScreensaverThemeModeChange: (ScreensaverThemeMode) -> Unit = {},
+    onScreensaverTapToExitChange: (Boolean) -> Unit = {},
+    onScreensaverShowSecondsChange: (Boolean) -> Unit = {},
+    onPreviewScreensaverClick: () -> Unit = {},
+    onOpenScreensaverStudioClick: (() -> Unit)? = null,
+    onOpenStartupStudioClick: (() -> Unit)? = null,
+    onOpenThemeGalleryClick: (() -> Unit)? = null,
+    onOpenPerformanceCentreClick: (() -> Unit)? = null,
+    onOpenPermissionCentreClick: (() -> Unit)? = null,
+    onOpenBackupCentreClick: (() -> Unit)? = null,
+    onOpenDisplayCalibrationClick: (() -> Unit)? = null,
+    onOpenUpdateCentreClick: (() -> Unit)? = null,
+    onOpenWearableManagerClick: (() -> Unit)? = null,
+    onOpenDriverProfilesClick: (() -> Unit)? = null,
+    onGlobalExpiryRemindersChange: (Boolean) -> Unit = {},
+    onDefaultExpiryReminderDaysChange: (Int) -> Unit = {},
+    onDocumentExpiryReminderDaysChange: (documentId: String, days: Int?) -> Unit = { _, _ -> },
+    onOpenValetMode: () -> Unit = {},
+    onToggleQuietMode: () -> Unit = {},
+    onUpdateQuietModeConfig: (com.example.menu.QuietModeConfig) -> Unit = {},
+    onOpenPassengerMode: (() -> Unit)? = null,
+    onOpenDrivingReminders: (() -> Unit)? = null,
+    onOpenSmartAppDockClick: (() -> Unit)? = null,
+    onOpenRecentActivityClick: (() -> Unit)? = null,
+    onOpenWallpaperStudioClick: (() -> Unit)? = null,
+    motionConfig: com.example.ui.motion.AutoDeckMotionConfig = com.example.ui.motion.AutoDeckMotionConfig(),
+    onMotionConfigChange: (com.example.ui.motion.AutoDeckMotionConfig) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playUiClick = LocalUiSoundFeedback.current
@@ -237,7 +258,7 @@ fun LauncherSettingsScreen(
                         .testTag("settings_back_button")
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                         contentDescription = stringResource(R.string.cd_back),
                         tint = palette.iconPrimary,
                         modifier = Modifier.size(26.dp)
@@ -261,7 +282,7 @@ fun LauncherSettingsScreen(
                     modifier = Modifier.testTag("settings_open_apps_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Apps,
+                        imageVector = AutoDeckKiaNavGlyphs.gridApps(),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -280,7 +301,7 @@ fun LauncherSettingsScreen(
                     modifier = Modifier.testTag("settings_open_android_settings_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Settings,
+                        imageVector = AutoDeckKiaNavGlyphs.settings(),
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -314,7 +335,16 @@ fun LauncherSettingsScreen(
                             ThemeCustomizationSection(
                                 preferences = preferences,
                                 onApplyTheme = onApplyTheme,
-                                onApplyCustomTheme = onApplyCustomTheme
+                                onApplyCustomTheme = onApplyCustomTheme,
+                                onImportWallpaper = onImportWallpaper,
+                                onClearWallpaper = onClearWallpaper,
+                                onWallpaperDimChange = onWallpaperDimChange,
+                                onResetThemeToDefault = onResetThemeToDefault,
+                                onOpenThemeGallery = onOpenThemeGalleryClick
+                            )
+                            com.example.ui.motion.MotionSettingsSection(
+                                config = motionConfig,
+                                onConfigChange = onMotionConfigChange
                             )
                             IconPackSettingsSection(
                                 preferences = preferences,
@@ -325,13 +355,26 @@ fun LauncherSettingsScreen(
                                 onRestoreOriginalIcons = onRestoreOriginalIcons,
                                 onAutoCoordinateIconsChange = onAutoCoordinateIconsChange
                             )
+                            ValetQuietModesSection(
+                                preferences = preferences,
+                                onOpenValetMode = onOpenValetMode,
+                                onToggleQuietMode = onToggleQuietMode,
+                                onUpdateQuietModeConfig = onUpdateQuietModeConfig,
+                                onOpenPassengerMode = onOpenPassengerMode
+                            )
+                            VehicleProfileSettingsSection(
+                                vehicleProfile = preferences.vehicleProfile,
+                                onEditVehicleProfileClick = onEditVehicleProfileClick,
+                                onResetVehicleProfileClick = onResetVehicleProfileClick
+                            )
                             DriverWelcomeAndSafetySection(
                                 preferences = preferences,
                                 onDriverNameChange = onDriverNameChange,
                                 onWelcomeAnnouncementEnabledChange = onWelcomeAnnouncementEnabledChange,
                                 onSafetyReminderEnabledChange = onSafetyReminderEnabledChange,
                                 onSafetyReminderVoiceEnabledChange = onSafetyReminderVoiceEnabledChange,
-                                onPreviewStartupSequenceClick = onPreviewStartupSequenceClick
+                                onPreviewStartupSequenceClick = onPreviewStartupSequenceClick,
+                                onOpenStartupStudioClick = onOpenStartupStudioClick
                             )
                             WelcomeVideoSettingsSection(
                                 preferences = preferences,
@@ -363,8 +406,19 @@ fun LauncherSettingsScreen(
                                 onConcertModeEnabledChange = onEqConcertModeEnabledChange,
                                 onBassBoostEnabledChange = onEqBassBoostEnabledChange,
                                 onSelectPreset = onEqPresetSelected,
+                                onBandLevelChange = onEqBandLevelChange,
+                                onToneChange = onEqToneChange,
                                 onOpenEqualizerClick = onOpenEqualizerClick,
                                 onRestoreDefaultsClick = onEqRestoreDefaultsClick
+                            )
+                            ScreensaverSettingsSection(
+                                preferences = preferences,
+                                onSelectClockStyle = onScreensaverClockStyleChange,
+                                onSelectThemeMode = onScreensaverThemeModeChange,
+                                onTapToExitChange = onScreensaverTapToExitChange,
+                                onShowSecondsChange = onScreensaverShowSecondsChange,
+                                onPreviewScreensaverClick = onPreviewScreensaverClick,
+                                onOpenScreensaverStudioClick = onOpenScreensaverStudioClick
                             )
                             NotificationSettingsSection(
                                 preferences = preferences,
@@ -374,6 +428,13 @@ fun LauncherSettingsScreen(
                                 onHideSensitiveChange = onHideSensitiveNotificationsChange,
                                 onUpdateAppFilter = onUpdateNotificationAppFilter,
                                 onOpenNotificationAccessSettings = onConfigureMediaAccessClick
+                            )
+                            ExpiryReminderSettingsSection(
+                                vehicleProfile = preferences.vehicleProfile,
+                                onGlobalEnabledChange = onGlobalExpiryRemindersChange,
+                                onDefaultReminderDaysChange = onDefaultExpiryReminderDaysChange,
+                                onDocumentReminderDaysChange = onDocumentExpiryReminderDaysChange,
+                                onOpenDrivingReminderCentre = onOpenDrivingReminders
                             )
                             OfflineVoiceSettingsSection(
                                 preferences = preferences,
@@ -394,7 +455,11 @@ fun LauncherSettingsScreen(
                                 onOpenAppSettingsClick = onOpenAppSettingsClick,
                                 onRefreshAvailabilityClick = onRefreshVoiceAvailabilityClick,
                                 onOpenVoiceInputSettingsClick = onOpenVoiceInputSettingsClick,
-                                onTestVoiceRecognitionClick = onTestVoiceRecognitionClick
+                                onTestVoiceRecognitionClick = onTestVoiceRecognitionClick,
+                                activeTtsVoiceLabel = activeTtsVoiceLabel,
+                                onMaleVoicePreferredChange = onMaleVoicePreferredChange,
+                                onOpenVoiceCustomizerClick = onOpenVoiceCustomizerClick,
+                                onOpenVoiceFeedbackStudioClick = onOpenVoiceFeedbackStudioClick
                             )
                             InterfaceSoundsSection(
                                 enabled = preferences.uiSoundsEnabled,
@@ -407,7 +472,17 @@ fun LauncherSettingsScreen(
                                 isDefaultHomeLauncher = isDefaultHomeLauncher,
                                 hasNotificationAccess = hasNotificationAccess,
                                 onSetDefaultHomeClick = onSetDefaultHomeClick,
-                                onConfigureMediaAccessClick = onConfigureMediaAccessClick
+                                onConfigureMediaAccessClick = onConfigureMediaAccessClick,
+                                onOpenPerformanceCentreClick = onOpenPerformanceCentreClick,
+                                onOpenPermissionCentreClick = onOpenPermissionCentreClick,
+                                onOpenBackupCentreClick = onOpenBackupCentreClick,
+                                onOpenDisplayCalibrationClick = onOpenDisplayCalibrationClick,
+                                onOpenUpdateCentreClick = onOpenUpdateCentreClick,
+                                onOpenWearableManagerClick = onOpenWearableManagerClick,
+                                onOpenDriverProfilesClick = onOpenDriverProfilesClick,
+                                onOpenSmartAppDockClick = onOpenSmartAppDockClick,
+                                onOpenRecentActivityClick = onOpenRecentActivityClick,
+                                onOpenWallpaperStudioClick = onOpenWallpaperStudioClick
                             )
                             ShortcutMappingSection(
                                 preferences = preferences,
@@ -431,7 +506,16 @@ fun LauncherSettingsScreen(
                         ThemeCustomizationSection(
                             preferences = preferences,
                             onApplyTheme = onApplyTheme,
-                            onApplyCustomTheme = onApplyCustomTheme
+                            onApplyCustomTheme = onApplyCustomTheme,
+                            onImportWallpaper = onImportWallpaper,
+                            onClearWallpaper = onClearWallpaper,
+                            onWallpaperDimChange = onWallpaperDimChange,
+                            onResetThemeToDefault = onResetThemeToDefault,
+                            onOpenThemeGallery = onOpenThemeGalleryClick
+                        )
+                        com.example.ui.motion.MotionSettingsSection(
+                            config = motionConfig,
+                            onConfigChange = onMotionConfigChange
                         )
                         IconPackSettingsSection(
                             preferences = preferences,
@@ -442,6 +526,13 @@ fun LauncherSettingsScreen(
                             onRestoreOriginalIcons = onRestoreOriginalIcons,
                             onAutoCoordinateIconsChange = onAutoCoordinateIconsChange
                         )
+                        ValetQuietModesSection(
+                            preferences = preferences,
+                            onOpenValetMode = onOpenValetMode,
+                            onToggleQuietMode = onToggleQuietMode,
+                            onUpdateQuietModeConfig = onUpdateQuietModeConfig,
+                            onOpenPassengerMode = onOpenPassengerMode
+                        )
                         EqualizerSettingsSection(
                             config = preferences.equalizerConfig,
                             capabilities = audioCapabilities,
@@ -449,8 +540,19 @@ fun LauncherSettingsScreen(
                             onConcertModeEnabledChange = onEqConcertModeEnabledChange,
                             onBassBoostEnabledChange = onEqBassBoostEnabledChange,
                             onSelectPreset = onEqPresetSelected,
+                            onBandLevelChange = onEqBandLevelChange,
+                            onToneChange = onEqToneChange,
                             onOpenEqualizerClick = onOpenEqualizerClick,
                             onRestoreDefaultsClick = onEqRestoreDefaultsClick
+                        )
+                        ScreensaverSettingsSection(
+                            preferences = preferences,
+                            onSelectClockStyle = onScreensaverClockStyleChange,
+                            onSelectThemeMode = onScreensaverThemeModeChange,
+                            onTapToExitChange = onScreensaverTapToExitChange,
+                            onShowSecondsChange = onScreensaverShowSecondsChange,
+                            onPreviewScreensaverClick = onPreviewScreensaverClick,
+                            onOpenScreensaverStudioClick = onOpenScreensaverStudioClick
                         )
                         NotificationSettingsSection(
                             preferences = preferences,
@@ -461,13 +563,26 @@ fun LauncherSettingsScreen(
                             onUpdateAppFilter = onUpdateNotificationAppFilter,
                             onOpenNotificationAccessSettings = onConfigureMediaAccessClick
                         )
+                        ExpiryReminderSettingsSection(
+                            vehicleProfile = preferences.vehicleProfile,
+                            onGlobalEnabledChange = onGlobalExpiryRemindersChange,
+                            onDefaultReminderDaysChange = onDefaultExpiryReminderDaysChange,
+                            onDocumentReminderDaysChange = onDocumentExpiryReminderDaysChange,
+                            onOpenDrivingReminderCentre = onOpenDrivingReminders
+                        )
+                        VehicleProfileSettingsSection(
+                            vehicleProfile = preferences.vehicleProfile,
+                            onEditVehicleProfileClick = onEditVehicleProfileClick,
+                            onResetVehicleProfileClick = onResetVehicleProfileClick
+                        )
                         DriverWelcomeAndSafetySection(
                             preferences = preferences,
                             onDriverNameChange = onDriverNameChange,
                             onWelcomeAnnouncementEnabledChange = onWelcomeAnnouncementEnabledChange,
                             onSafetyReminderEnabledChange = onSafetyReminderEnabledChange,
                             onSafetyReminderVoiceEnabledChange = onSafetyReminderVoiceEnabledChange,
-                            onPreviewStartupSequenceClick = onPreviewStartupSequenceClick
+                            onPreviewStartupSequenceClick = onPreviewStartupSequenceClick,
+                            onOpenStartupStudioClick = onOpenStartupStudioClick
                         )
                         OfflineVoiceSettingsSection(
                             preferences = preferences,
@@ -488,7 +603,11 @@ fun LauncherSettingsScreen(
                             onOpenAppSettingsClick = onOpenAppSettingsClick,
                             onRefreshAvailabilityClick = onRefreshVoiceAvailabilityClick,
                             onOpenVoiceInputSettingsClick = onOpenVoiceInputSettingsClick,
-                            onTestVoiceRecognitionClick = onTestVoiceRecognitionClick
+                            onTestVoiceRecognitionClick = onTestVoiceRecognitionClick,
+                            activeTtsVoiceLabel = activeTtsVoiceLabel,
+                            onMaleVoicePreferredChange = onMaleVoicePreferredChange,
+                            onOpenVoiceCustomizerClick = onOpenVoiceCustomizerClick,
+                            onOpenVoiceFeedbackStudioClick = onOpenVoiceFeedbackStudioClick
                         )
                         InterfaceSoundsSection(
                             enabled = preferences.uiSoundsEnabled,
@@ -514,7 +633,17 @@ fun LauncherSettingsScreen(
                             isDefaultHomeLauncher = isDefaultHomeLauncher,
                             hasNotificationAccess = hasNotificationAccess,
                             onSetDefaultHomeClick = onSetDefaultHomeClick,
-                            onConfigureMediaAccessClick = onConfigureMediaAccessClick
+                            onConfigureMediaAccessClick = onConfigureMediaAccessClick,
+                            onOpenPerformanceCentreClick = onOpenPerformanceCentreClick,
+                            onOpenPermissionCentreClick = onOpenPermissionCentreClick,
+                            onOpenBackupCentreClick = onOpenBackupCentreClick,
+                            onOpenDisplayCalibrationClick = onOpenDisplayCalibrationClick,
+                            onOpenUpdateCentreClick = onOpenUpdateCentreClick,
+                            onOpenWearableManagerClick = onOpenWearableManagerClick,
+                            onOpenDriverProfilesClick = onOpenDriverProfilesClick,
+                            onOpenSmartAppDockClick = onOpenSmartAppDockClick,
+                            onOpenRecentActivityClick = onOpenRecentActivityClick,
+                            onOpenWallpaperStudioClick = onOpenWallpaperStudioClick
                         )
                         ShortcutMappingSection(
                             preferences = preferences,
@@ -556,7 +685,8 @@ private fun DriverWelcomeAndSafetySection(
     onWelcomeAnnouncementEnabledChange: (Boolean) -> Unit,
     onSafetyReminderEnabledChange: (Boolean) -> Unit,
     onSafetyReminderVoiceEnabledChange: (Boolean) -> Unit,
-    onPreviewStartupSequenceClick: () -> Unit
+    onPreviewStartupSequenceClick: () -> Unit,
+    onOpenStartupStudioClick: (() -> Unit)? = null
 ) {
     val playUiClick = LocalUiSoundFeedback.current
     val palette = LocalAutoDeckTheme.current
@@ -579,7 +709,7 @@ private fun DriverWelcomeAndSafetySection(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle(
-                icon = Icons.Rounded.VerifiedUser,
+                icon = AutoDeckKiaNavGlyphs.shield(filled = true),
                 title = stringResource(R.string.settings_section_driver_welcome)
             )
 
@@ -601,7 +731,7 @@ private fun DriverWelcomeAndSafetySection(
                 },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Person,
+                        imageVector = AutoDeckKiaNavGlyphs.person(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(20.dp)
@@ -678,7 +808,7 @@ private fun DriverWelcomeAndSafetySection(
                     .testTag("settings_preview_startup_button")
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
+                    imageVector = AutoDeckKiaVehicleMediaGlyphs.play(),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -688,6 +818,34 @@ private fun DriverWelcomeAndSafetySection(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            if (onOpenStartupStudioClick != null) {
+                OutlinedButton(
+                    onClick = {
+                        playUiClick()
+                        onOpenStartupStudioClick()
+                    },
+                    border = BorderStroke(1.dp, palette.borderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_startup_studio_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.car(filled = true),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.startup_studio_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -722,7 +880,7 @@ private fun InterfaceSoundsSection(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle(
-                icon = if (enabled) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                icon = AutoDeckKiaVehicleMediaGlyphs.volume(muted = !enabled),
                 title = stringResource(R.string.settings_section_interface_sounds)
             )
 
@@ -843,7 +1001,7 @@ private fun InterfaceSoundsSection(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeDown,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
                             contentDescription = null,
                             tint = if (enabled) palette.textSecondary else palette.textSecondary.copy(alpha = 0.45f),
                             modifier = Modifier.size(22.dp)
@@ -874,7 +1032,7 @@ private fun InterfaceSoundsSection(
                                 .testTag("settings_ui_sound_volume_slider")
                         )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.volume(muted = false),
                             contentDescription = null,
                             tint = if (enabled) palette.iconPrimary else palette.textSecondary.copy(alpha = 0.45f),
                             modifier = Modifier.size(22.dp)
@@ -921,7 +1079,7 @@ private fun WelcomeVideoSettingsSection(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             SectionTitle(
-                icon = Icons.Rounded.Movie,
+                icon = AutoDeckKiaVehicleMediaGlyphs.video(),
                 title = stringResource(R.string.settings_section_welcome)
             )
 
@@ -1011,7 +1169,7 @@ private fun WelcomeVideoSettingsSection(
                                 .testTag("settings_import_mp4_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.UploadFile,
+                                imageVector = AutoDeckKiaNavGlyphs.upload(),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1032,7 +1190,7 @@ private fun WelcomeVideoSettingsSection(
                             modifier = Modifier.testTag("settings_preview_video_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.play(),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1052,7 +1210,7 @@ private fun WelcomeVideoSettingsSection(
                             modifier = Modifier.testTag("settings_reset_default_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Restore,
+                                imageVector = AutoDeckKiaNavGlyphs.restore(),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1067,7 +1225,7 @@ private fun WelcomeVideoSettingsSection(
                             modifier = Modifier.testTag("settings_clear_video_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
+                                imageVector = AutoDeckKiaNavGlyphs.delete(),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -1155,7 +1313,17 @@ private fun StartupAndHeadUnitSection(
     isDefaultHomeLauncher: Boolean,
     hasNotificationAccess: Boolean,
     onSetDefaultHomeClick: () -> Unit,
-    onConfigureMediaAccessClick: () -> Unit
+    onConfigureMediaAccessClick: () -> Unit,
+    onOpenPerformanceCentreClick: (() -> Unit)? = null,
+    onOpenPermissionCentreClick: (() -> Unit)? = null,
+    onOpenBackupCentreClick: (() -> Unit)? = null,
+    onOpenDisplayCalibrationClick: (() -> Unit)? = null,
+    onOpenUpdateCentreClick: (() -> Unit)? = null,
+    onOpenWearableManagerClick: (() -> Unit)? = null,
+    onOpenDriverProfilesClick: (() -> Unit)? = null,
+    onOpenSmartAppDockClick: (() -> Unit)? = null,
+    onOpenRecentActivityClick: (() -> Unit)? = null,
+    onOpenWallpaperStudioClick: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     OemPanelCard(cornerRadius = 16.dp) {
@@ -1166,7 +1334,7 @@ private fun StartupAndHeadUnitSection(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SectionTitle(
-                icon = Icons.Rounded.Home,
+                icon = AutoDeckKiaNavGlyphs.home(),
                 title = stringResource(R.string.settings_section_startup)
             )
 
@@ -1202,6 +1370,266 @@ private fun StartupAndHeadUnitSection(
                 onActionClick = onConfigureMediaAccessClick
             )
 
+            if (onOpenPerformanceCentreClick != null) {
+                OutlinedButton(
+                    onClick = onOpenPerformanceCentreClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_performance_centre_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.info(filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.perf_centre_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenPermissionCentreClick != null) {
+                OutlinedButton(
+                    onClick = onOpenPermissionCentreClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_permission_centre_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.shield(filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.permission_centre_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenBackupCentreClick != null) {
+                OutlinedButton(
+                    onClick = onOpenBackupCentreClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_backup_centre_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.restore(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.backup_centre_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenDisplayCalibrationClick != null) {
+                OutlinedButton(
+                    onClick = onOpenDisplayCalibrationClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_display_calibration_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.tune(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.display_cal_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenUpdateCentreClick != null) {
+                OutlinedButton(
+                    onClick = onOpenUpdateCentreClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_update_centre_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.download(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.update_centre_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenWearableManagerClick != null) {
+                OutlinedButton(
+                    onClick = onOpenWearableManagerClick,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_wearable_manager_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.clock(filled = false),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.wearable_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenDriverProfilesClick != null) {
+                OutlinedButton(
+                    onClick = onOpenDriverProfilesClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_driver_profiles_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.person(filled = false),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.driver_profile_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenSmartAppDockClick != null) {
+                OutlinedButton(
+                    onClick = onOpenSmartAppDockClick,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_smart_app_dock_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.layers(filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.smart_app_dock_open_settings_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenRecentActivityClick != null) {
+                OutlinedButton(
+                    onClick = onOpenRecentActivityClick,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_recent_activity_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.history(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.recent_activity_title),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            if (onOpenWallpaperStudioClick != null) {
+                OutlinedButton(
+                    onClick = onOpenWallpaperStudioClick,
+                    border = BorderStroke(1.dp, palette.borderSubtle),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.textPrimary),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_open_wallpaper_studio_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.image(filled = true),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.wallpaper_studio_open_cta),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
             Text(
                 text = stringResource(R.string.settings_bal_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -1226,17 +1654,17 @@ private fun ShortcutMappingSection(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SectionTitle(
-                icon = Icons.Rounded.DirectionsCar,
+                icon = AutoDeckKiaVehicleMediaGlyphs.car(),
                 title = stringResource(R.string.settings_section_shortcuts)
             )
 
             val slots = listOf(
-                Triple(ShortcutSlot.ANDROID_AUTO, R.string.settings_shortcut_android_auto, Icons.Rounded.DirectionsCar),
-                Triple(ShortcutSlot.APPLE_CARPLAY, R.string.settings_shortcut_apple_carplay, Icons.Rounded.PlayArrow),
-                Triple(ShortcutSlot.PHONE, R.string.settings_shortcut_phone, Icons.Rounded.Call),
-                Triple(ShortcutSlot.MAPS, R.string.settings_shortcut_maps, Icons.Rounded.Map),
-                Triple(ShortcutSlot.RADIO, R.string.settings_shortcut_radio, Icons.Rounded.Radio),
-                Triple(ShortcutSlot.MUSIC, R.string.settings_shortcut_music, Icons.Rounded.MusicNote)
+                Triple(ShortcutSlot.ANDROID_AUTO, R.string.settings_shortcut_android_auto, AutoDeckKiaVehicleMediaGlyphs.car()),
+                Triple(ShortcutSlot.APPLE_CARPLAY, R.string.settings_shortcut_apple_carplay, AutoDeckKiaVehicleMediaGlyphs.play()),
+                Triple(ShortcutSlot.PHONE, R.string.settings_shortcut_phone, AutoDeckKiaVehicleMediaGlyphs.phone()),
+                Triple(ShortcutSlot.MAPS, R.string.settings_shortcut_maps, AutoDeckKiaNavGlyphs.map()),
+                Triple(ShortcutSlot.RADIO, R.string.settings_shortcut_radio, AutoDeckKiaVehicleMediaGlyphs.radio()),
+                Triple(ShortcutSlot.MUSIC, R.string.settings_shortcut_music, AutoDeckKiaVehicleMediaGlyphs.musicNote())
             )
 
             slots.forEachIndexed { idx, (slot, titleRes, icon) ->
@@ -1279,7 +1707,7 @@ private fun ShortcutMappingSection(
                         )
                     }
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        imageVector = AutoDeckKiaNavGlyphs.chevronRight(),
                         contentDescription = null,
                         tint = palette.textSecondary
                     )
@@ -1381,7 +1809,7 @@ private fun ShortcutAppPickerDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Restore,
+                                        imageVector = AutoDeckKiaNavGlyphs.restore(),
                                         contentDescription = null,
                                         tint = palette.accent,
                                         modifier = Modifier.size(20.dp)
@@ -1492,7 +1920,7 @@ private fun PickerOptionRow(
         }
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.CheckCircle,
+                imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
                 contentDescription = null,
                 tint = palette.accent,
                 modifier = Modifier.size(20.dp)
@@ -1590,7 +2018,7 @@ private fun StatusActionCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
-                imageVector = if (isHealthy) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                imageVector = if (isHealthy) AutoDeckKiaNavGlyphs.checkCircle(filled = true) else AutoDeckKiaNavGlyphs.warning(),
                 contentDescription = null,
                 tint = if (isHealthy) palette.statusGreen else palette.warningAmber,
                 modifier = Modifier.size(22.dp)

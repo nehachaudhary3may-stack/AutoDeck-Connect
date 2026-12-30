@@ -31,12 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.ExploreOff
-import androidx.compose.material.icons.rounded.WarningAmber
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,8 +78,10 @@ import com.example.compass.CompassSensorController
 import com.example.compass.CompassUiState
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
+import com.example.ui.components.LocalAutoDeckSosTrigger
 import com.example.ui.components.OemHorizontalAccentDivider
 import com.example.ui.components.OemPanelCard
+import com.example.ui.components.OemSosHeaderButton
 import com.example.ui.theme.LocalAutoDeckTheme
 import com.example.ui.theme.ThemeDecorativeBackground
 import kotlin.math.PI
@@ -284,7 +281,7 @@ private fun CompassHeaderBar(
                 .testTag("compass_back_button")
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                 contentDescription = stringResource(R.string.cd_back),
                 tint = palette.iconPrimary,
                 modifier = Modifier.size(26.dp)
@@ -294,7 +291,7 @@ private fun CompassHeaderBar(
         Spacer(modifier = Modifier.width(6.dp))
 
         Icon(
-            imageVector = Icons.Rounded.Explore,
+            imageVector = AutoDeckKiaNavGlyphs.compass(filled = true),
             contentDescription = null,
             tint = palette.accent,
             modifier = Modifier.size(24.dp)
@@ -350,6 +347,16 @@ private fun CompassHeaderBar(
             color = palette.textSecondary,
             maxLines = 1
         )
+
+        LocalAutoDeckSosTrigger.current?.let { onSos ->
+            Spacer(modifier = Modifier.width(10.dp))
+            OemSosHeaderButton(
+                onClick = onSos,
+                showLabel = true,
+                isCompact = true,
+                testTag = "compass_sos_button"
+            )
+        }
     }
 }
 
@@ -597,7 +604,7 @@ private fun CompassTelemetryPanel(
             when {
                 state.availability == CompassAvailability.UNAVAILABLE -> {
                     Icon(
-                        imageVector = Icons.Rounded.ExploreOff,
+                        imageVector = AutoDeckKiaNavGlyphs.compass(filled = false),
                         contentDescription = null,
                         tint = palette.errorCoral,
                         modifier = Modifier.size(40.dp)
@@ -705,7 +712,7 @@ private fun CompassTelemetryPanel(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.WarningAmber,
+                                    imageVector = AutoDeckKiaNavGlyphs.warning(),
                                     contentDescription = null,
                                     tint = palette.warningAmber,
                                     modifier = Modifier.size(20.dp)
@@ -743,7 +750,7 @@ private fun CompassTelemetryPanel(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
+                                    imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
                                     contentDescription = null,
                                     tint = palette.statusGreen,
                                     modifier = Modifier.size(18.dp)

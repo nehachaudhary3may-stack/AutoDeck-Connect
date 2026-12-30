@@ -1,11 +1,12 @@
 package com.example.audio
 
+import com.example.music.MusicSourceOrigin
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 12 curated automotive & audiophile sound presets.
+ * 13 curated automotive & audiophile sound presets.
  * Band curves are expressed in decibels (dB) across 10 ISO octave bands:
  * 31 Hz, 62 Hz, 125 Hz, 250 Hz, 500 Hz, 1 kHz, 2 kHz, 4 kHz, 8 kHz, 16 kHz.
  * All curves stay well within anti-clipping headroom [-8 dB, +8 dB].
@@ -22,6 +23,20 @@ enum class SoundPreset(
         displayName = "AutoDeck Original",
         tenBandDb = listOf(0.8f, 0.5f, 0.2f, 0f, 0f, 0.2f, 0.6f, 1.0f, 1.0f, 0.6f),
         suggestedBassIntensity = 15,
+        suggestedConcertMode = false
+    ),
+    NORMAL(
+        key = "normal",
+        displayName = "Normal",
+        tenBandDb = List(10) { 0f },
+        suggestedBassIntensity = 0,
+        suggestedConcertMode = false
+    ),
+    BALANCED(
+        key = "balanced",
+        displayName = "Balanced",
+        tenBandDb = listOf(0.5f, 0.2f, 0f, 0f, 0.2f, 0.2f, 0f, 0.2f, 0.4f, 0.2f),
+        suggestedBassIntensity = 12,
         suggestedConcertMode = false
     ),
     CONCERT_3D(
@@ -101,6 +116,24 @@ enum class SoundPreset(
         suggestedBassIntensity = 0,
         suggestedConcertMode = false
     );
+
+    val summary: String
+        get() = when (this) {
+            AUTODECK_ORIGINAL -> "Warm factory cabin tuning"
+            NORMAL -> "Flat zero-dB reference response"
+            BALANCED -> "Even everyday cabin balance"
+            CONCERT_3D -> "Wide stage with airy treble"
+            DEEP_BASS -> "Rich sub-bass focus for highways"
+            POWERFUL_BASS -> "High-impact low-end punch"
+            VOCAL_CLARITY -> "Clear mids for podcasts & voices"
+            ROCK -> "Crisp guitars and strong kick"
+            POP -> "Bright modern curve with tight bass"
+            CLASSICAL -> "Smooth orchestral highs & space"
+            JAZZ -> "Warm upright bass and brass detail"
+            ELECTRONIC -> "Deep lows and sparkling top end"
+            ACOUSTIC -> "Natural vocals and string warmth"
+            CUSTOM -> "Manually tuned equalizer curve"
+        }
 
     companion object {
         fun fromKey(key: String?): SoundPreset =
@@ -206,7 +239,16 @@ data class CustomEqualizerProfile(
     val concertSpace: ConcertSpacePreset = ConcertSpacePreset.CONCERT_HALL,
     val bassBoostEnabled: Boolean = false,
     val bassMode: BassModePreset = BassModePreset.BALANCED_BASS,
-    val bassIntensityPercent: Int = 35
+    val bassIntensityPercent: Int = 35,
+    val balance: Float = 0f,
+    val fader: Float = 0f,
+    val loudnessEnabled: Boolean = false,
+    val loudnessPercent: Int = 25,
+    val soundstageWidthPercent: Int = concertSpace.defaultWidthPercent,
+    val musicClarityPercent: Int = concertSpace.defaultMusicClarity,
+    val vocalClarityPercent: Int = concertSpace.defaultVocalClarity,
+    val controlledBassPercent: Int = concertSpace.defaultControlledBass,
+    val lowFrequencyControlPercent: Int = bassMode.defaultLowFreqFocus
 )
 
 /**
@@ -224,6 +266,8 @@ data class EqualizerConfig(
     val trebleToneDb: Float = 0f,
     /** Stereo L/R balance [-1.0f = full left, 0f = center, +1.0f = full right]. */
     val balance: Float = 0f,
+    /** Front/Rear fader [-1.0f = full front, 0f = center, +1.0f = full rear] on >= 4-ch outputs. */
+    val fader: Float = 0f,
     /** Loudness enhancement [0..100], mapped safely to max +600 mB (+6 dB). */
     val loudnessEnabled: Boolean = false,
     val loudnessPercent: Int = 25,
@@ -281,6 +325,8 @@ data class AudioHardwareCapabilities(
     val supportsVisualizer: Boolean = false,
     /** Honest disclosure: Android automotive head units typically process stereo (2-ch) DSP. */
     val isStereoProcessingOnly: Boolean = true,
+    val outputChannelCount: Int = 2,
+    val supportsFader: Boolean = false,
     val globalSessionPermitted: Boolean = false,
     val statusDetail: String = ""
 ) {
@@ -309,6 +355,145 @@ enum class AudioConflictReason(val label: String) {
     SESSION_NOT_PERMITTED("Device restricts global audio-effect attachment")
 }
 
+enum class AudioPlaybackSource(
+    val key: String,
+    val displayName: String,
+    val shortLabel: String
+) {
+    USB_AUDIO("usb_audio", "USB Audio", "USB"),
+    LOCAL_MUSIC("local_music", "Local Music", "Local"),
+    BLUETOOTH_A2DP("bluetooth_a2dp", "Bluetooth Audio", "Bluetooth"),
+    ANDROID_AUTO("android_auto", "Android Auto", "Android Auto"),
+    APPLE_CARPLAY("apple_carplay", "Apple CarPlay", "CarPlay"),
+    SYSTEM_GLOBAL("system_global", "System Mix", "System Mix");
+
+    companion object {
+        val ALL_USER_SOURCES: List<AudioPlaybackSource> = listOf(
+            USB_AUDIO,
+            LOCAL_MUSIC,
+            BLUETOOTH_A2DP,
+            ANDROID_AUTO,
+            APPLE_CARPLAY
+        )
+    }
+}
+
+enum class SourceRoutingSupport(val badgeLabel: String) {
+    DIRECT_SESSION_DSP("Full Session DSP"),
+    MIX_OR_SESSION_DSP("Session / Mix DSP"),
+    PROJECTION_BYPASSED("Projection Bypassed"),
+    HARDWARE_UNAVAILABLE("Driver Restricted")
+}
+
+data class AudioSourceRoutingEntry(
+    val source: AudioPlaybackSource,
+    val isActive: Boolean,
+    val support: SourceRoutingSupport,
+    val detail: String
+)
+
+object PlaybackSourceClassifier {
+
+    private val BLUETOOTH_PACKAGE_TOKENS = listOf(
+        "android.bluetooth",
+        "btmusic",
+        "bt.a2dp",
+        "a2dp",
+        "bluetoothaudio"
+    )
+
+    fun classifySources(
+        activePackage: String,
+        selfPackage: String,
+        isNativeMusicPlaying: Boolean,
+        nativeMusicOrigin: MusicSourceOrigin?,
+        isBluetoothAudioConnected: Boolean,
+        capabilities: AudioHardwareCapabilities,
+        conflictReason: AudioConflictReason,
+        hasExternalSession: Boolean
+    ): Pair<AudioPlaybackSource, List<AudioSourceRoutingEntry>> {
+        val pkgLower = activePackage.lowercase()
+        val isNativePkg = activePackage.isBlank() || activePackage == selfPackage
+
+        val activeSource = when {
+            conflictReason == AudioConflictReason.ANDROID_AUTO -> AudioPlaybackSource.ANDROID_AUTO
+            conflictReason == AudioConflictReason.APPLE_CARPLAY -> AudioPlaybackSource.APPLE_CARPLAY
+            isNativeMusicPlaying -> when (nativeMusicOrigin) {
+                MusicSourceOrigin.INTERNAL_STORAGE, MusicSourceOrigin.SINGLE_FILE -> AudioPlaybackSource.LOCAL_MUSIC
+                MusicSourceOrigin.USB_DRIVE, MusicSourceOrigin.DEMO_TEST, null -> AudioPlaybackSource.USB_AUDIO
+            }
+            BLUETOOTH_PACKAGE_TOKENS.any { pkgLower.contains(it) } ||
+                (isBluetoothAudioConnected && isNativePkg) -> AudioPlaybackSource.BLUETOOTH_A2DP
+            hasExternalSession && isBluetoothAudioConnected -> AudioPlaybackSource.BLUETOOTH_A2DP
+            nativeMusicOrigin == MusicSourceOrigin.INTERNAL_STORAGE ||
+                nativeMusicOrigin == MusicSourceOrigin.SINGLE_FILE -> AudioPlaybackSource.LOCAL_MUSIC
+            nativeMusicOrigin == MusicSourceOrigin.USB_DRIVE -> AudioPlaybackSource.USB_AUDIO
+            else -> AudioPlaybackSource.SYSTEM_GLOBAL
+        }
+
+        val hasAnyDsp = capabilities.hasAnySupportedEffect
+        val globalOrSessionOk = capabilities.globalSessionPermitted
+
+        val entries = listOf(
+            AudioSourceRoutingEntry(
+                source = AudioPlaybackSource.USB_AUDIO,
+                isActive = activeSource == AudioPlaybackSource.USB_AUDIO,
+                support = if (hasAnyDsp) SourceRoutingSupport.DIRECT_SESSION_DSP else SourceRoutingSupport.HARDWARE_UNAVAILABLE,
+                detail = if (hasAnyDsp) {
+                    "Attaches directly to AutoDeck's USB audio player session for full 10-band EQ, Bass, Treble, Balance & Spatial DSP."
+                } else {
+                    "This head unit driver does not expose Android AudioEffect processing."
+                }
+            ),
+            AudioSourceRoutingEntry(
+                source = AudioPlaybackSource.LOCAL_MUSIC,
+                isActive = activeSource == AudioPlaybackSource.LOCAL_MUSIC,
+                support = if (hasAnyDsp) SourceRoutingSupport.DIRECT_SESSION_DSP else SourceRoutingSupport.HARDWARE_UNAVAILABLE,
+                detail = if (hasAnyDsp) {
+                    "Attaches directly to AutoDeck's on-device music session with full Graphic EQ, Bass, Treble & Spatial Audio."
+                } else {
+                    "Local playback runs without Android AudioFX due to head-unit driver restrictions."
+                }
+            ),
+            AudioSourceRoutingEntry(
+                source = AudioPlaybackSource.BLUETOOTH_A2DP,
+                isActive = activeSource == AudioPlaybackSource.BLUETOOTH_A2DP,
+                support = if (hasAnyDsp && globalOrSessionOk) {
+                    SourceRoutingSupport.MIX_OR_SESSION_DSP
+                } else {
+                    SourceRoutingSupport.HARDWARE_UNAVAILABLE
+                },
+                detail = if (hasAnyDsp && globalOrSessionOk) {
+                    if (isBluetoothAudioConnected) {
+                        "Bluetooth A2DP connected; DSP attaches when player audio routes through the Android audio mix."
+                    } else {
+                        "Ready for Bluetooth A2DP streams routed through Android AudioFX sessions."
+                    }
+                } else {
+                    "Head unit routes Bluetooth A2DP through external MCU hardware outside Android AudioFX."
+                }
+            ),
+            AudioSourceRoutingEntry(
+                source = AudioPlaybackSource.ANDROID_AUTO,
+                isActive = activeSource == AudioPlaybackSource.ANDROID_AUTO,
+                support = SourceRoutingSupport.PROJECTION_BYPASSED,
+                detail = "Android Auto manages its own protected media & navigation audio pipeline; AutoDeck DSP steps aside to prevent distortion or call interference."
+            ),
+            AudioSourceRoutingEntry(
+                source = AudioPlaybackSource.APPLE_CARPLAY,
+                isActive = activeSource == AudioPlaybackSource.APPLE_CARPLAY,
+                support = if (hasAnyDsp && globalOrSessionOk && activeSource != AudioPlaybackSource.APPLE_CARPLAY) {
+                    SourceRoutingSupport.MIX_OR_SESSION_DSP
+                } else {
+                    SourceRoutingSupport.PROJECTION_BYPASSED
+                },
+                detail = "Where bridge routing permits standard Android audio sessions, Sound Studio attaches safely; during active CarPlay projection streams DSP automatically bypasses to avoid conflicts."
+            )
+        )
+        return activeSource to entries
+    }
+}
+
 data class EqualizerUiState(
     val config: EqualizerConfig = EqualizerConfig.defaultConfig(),
     val customProfiles: List<CustomEqualizerProfile> = emptyList(),
@@ -321,8 +506,21 @@ data class EqualizerUiState(
     val visualizerStatus: VisualizerStatus = VisualizerStatus.INACTIVE,
     val spectrumBars: List<Float> = List(SPECTRUM_BAR_COUNT) { 0f },
     val spectrumPeaks: List<Float> = List(SPECTRUM_BAR_COUNT) { 0f },
-    val isAudioPlaying: Boolean = false
+    val isAudioPlaying: Boolean = false,
+    val activePlaybackSource: AudioPlaybackSource = AudioPlaybackSource.SYSTEM_GLOBAL,
+    val sourceRoutingEntries: List<AudioSourceRoutingEntry> = emptyList()
 ) {
+    val activeCustomProfile: CustomEqualizerProfile?
+        get() = config.activeCustomProfileId.takeIf { it.isNotBlank() }?.let { id ->
+            customProfiles.firstOrNull { it.id == id }
+        }
+
+    val isCustomProfileActive: Boolean
+        get() = config.selectedPreset == SoundPreset.CUSTOM && activeCustomProfile != null
+
+    val activeProfileDisplayName: String
+        get() = activeCustomProfile?.name ?: config.selectedPreset.displayName
+
     companion object {
         const val SPECTRUM_BAR_COUNT = 24
     }
@@ -490,6 +688,24 @@ object EqualizerDspMath {
     }
 
     /**
+     * Computes Front-Left, Front-Right, Rear-Left, Rear-Right attenuation (in dB, <= 0f)
+     * for 4-channel automotive speaker stage outputs (Balance + Fade).
+     */
+    fun computeFourChannelAttenuationDb(balance: Float, fader: Float): List<Float> {
+        val (leftDb, rightDb) = computeStereoBalanceAttenuationDb(balance)
+        val clampedFader = fader.coerceIn(-1f, 1f)
+        val maxAttenDb = 12f
+        val frontDb = if (clampedFader > 0.02f) -(clampedFader * maxAttenDb) else 0f
+        val rearDb = if (clampedFader < -0.02f) -(abs(clampedFader) * maxAttenDb) else 0f
+        return listOf(
+            leftDb + frontDb,
+            rightDb + frontDb,
+            leftDb + rearDb,
+            rightDb + rearDb
+        )
+    }
+
+    /**
      * Safe BassBoost strength [0..800] (never pushes 1000 to avoid speaker clipping on car head units).
      */
     fun computeSafeBassBoostStrength(config: EqualizerConfig): Int {
@@ -570,7 +786,16 @@ object EqualizerStorageCodec {
                 p.concertSpace.key,
                 if (p.bassBoostEnabled) "1" else "0",
                 p.bassMode.key,
-                p.bassIntensityPercent.coerceIn(0, 100).toString()
+                p.bassIntensityPercent.coerceIn(0, 100).toString(),
+                String.format(java.util.Locale.US, "%.2f", p.balance.coerceIn(-1f, 1f)),
+                String.format(java.util.Locale.US, "%.2f", p.fader.coerceIn(-1f, 1f)),
+                if (p.loudnessEnabled) "1" else "0",
+                p.loudnessPercent.coerceIn(0, 100).toString(),
+                p.soundstageWidthPercent.coerceIn(0, 100).toString(),
+                p.musicClarityPercent.coerceIn(0, 100).toString(),
+                p.vocalClarityPercent.coerceIn(0, 100).toString(),
+                p.controlledBassPercent.coerceIn(0, 100).toString(),
+                p.lowFrequencyControlPercent.coerceIn(0, 100).toString()
             ).joinToString("|")
         }
     }
@@ -585,6 +810,8 @@ object EqualizerStorageCodec {
                 val id = parts[0].trim()
                 val name = parts[1].trim()
                 if (id.isEmpty() || name.isEmpty()) return@mapNotNull null
+                val concertSpace = ConcertSpacePreset.fromKey(parts.getOrNull(7))
+                val bassMode = BassModePreset.fromKey(parts.getOrNull(9))
                 CustomEqualizerProfile(
                     id = id,
                     name = name,
@@ -593,10 +820,24 @@ object EqualizerStorageCodec {
                     midToneDb = parts.getOrNull(4)?.toFloatOrNull()?.coerceIn(-6f, 6f) ?: 0f,
                     trebleToneDb = parts.getOrNull(5)?.toFloatOrNull()?.coerceIn(-6f, 6f) ?: 0f,
                     concertModeEnabled = parts.getOrNull(6) == "1",
-                    concertSpace = ConcertSpacePreset.fromKey(parts.getOrNull(7)),
+                    concertSpace = concertSpace,
                     bassBoostEnabled = parts.getOrNull(8) == "1",
-                    bassMode = BassModePreset.fromKey(parts.getOrNull(9)),
-                    bassIntensityPercent = parts.getOrNull(10)?.toIntOrNull()?.coerceIn(0, 100) ?: 35
+                    bassMode = bassMode,
+                    bassIntensityPercent = parts.getOrNull(10)?.toIntOrNull()?.coerceIn(0, 100) ?: 35,
+                    balance = parts.getOrNull(11)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f,
+                    fader = parts.getOrNull(12)?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: 0f,
+                    loudnessEnabled = parts.getOrNull(13) == "1",
+                    loudnessPercent = parts.getOrNull(14)?.toIntOrNull()?.coerceIn(0, 100) ?: 25,
+                    soundstageWidthPercent = parts.getOrNull(15)?.toIntOrNull()?.coerceIn(0, 100)
+                        ?: concertSpace.defaultWidthPercent,
+                    musicClarityPercent = parts.getOrNull(16)?.toIntOrNull()?.coerceIn(0, 100)
+                        ?: concertSpace.defaultMusicClarity,
+                    vocalClarityPercent = parts.getOrNull(17)?.toIntOrNull()?.coerceIn(0, 100)
+                        ?: concertSpace.defaultVocalClarity,
+                    controlledBassPercent = parts.getOrNull(18)?.toIntOrNull()?.coerceIn(0, 100)
+                        ?: concertSpace.defaultControlledBass,
+                    lowFrequencyControlPercent = parts.getOrNull(19)?.toIntOrNull()?.coerceIn(0, 100)
+                        ?: bassMode.defaultLowFreqFocus
                 )
             }
             .toList()

@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
@@ -18,6 +19,7 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import com.example.music.MusicSourceOrigin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +119,8 @@ class AndroidAudioEffectEngine(private val context: Context) {
     // Dedicated native AutoDeck USB Music Player ExoPlayer audio session ID (highest priority when active)
     private var nativeMusicSessionId: Int = AudioManager.AUDIO_SESSION_ID_GENERATE
     private var isNativeMusicPlaying: Boolean = false
+    private var nativeMusicOrigin: MusicSourceOrigin? = null
+    private var isBluetoothAudioConnected: Boolean = false
     private var lastProbedSessionId: Int = -1
     private var isReceiverRegistered: Boolean = false
 
@@ -205,6 +209,19 @@ class AndroidAudioEffectEngine(private val context: Context) {
         if (normalizedId > 0 && lastProbedSessionId != normalizedId) {
             probeHardwareCapabilities(preferredSessionId = normalizedId)
         }
+        if (changed) {
+            syncEngineState()
+        }
+    }
+
+    fun updateSourceContext(
+        nativeOrigin: MusicSourceOrigin?,
+        bluetoothAudioConnected: Boolean
+    ) {
+        val changed = (nativeMusicOrigin != nativeOrigin) ||
+            (isBluetoothAudioConnected != bluetoothAudioConnected)
+        nativeMusicOrigin = nativeOrigin
+        isBluetoothAudioConnected = bluetoothAudioConnected
         if (changed) {
             syncEngineState()
         }
@@ -351,12 +368,22 @@ class AndroidAudioEffectEngine(private val context: Context) {
         }
 
         val visualizerSupported = runCatching { Visualizer.getCaptureSizeRange() }.getOrNull() != null
+        val outputChannelCount = runCatching {
+            audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                ?.flatMap { it.channelCounts.toList() }
+                ?.maxOrNull()
+                ?.coerceAtLeast(2)
+                ?: 2
+        }.getOrDefault(2)
+        val supportsFader = outputChannelCount >= 4 && eqBackend == EqBackendKind.DYNAMICS_PROCESSING_10_BAND
+        val isStereoOnly = outputChannelCount < 4
 
+        val channelLabel = if (isStereoOnly) "Stereo processing" else "$outputChannelCount-ch processing"
         val statusSummary = when {
             eqBackend == EqBackendKind.DYNAMICS_PROCESSING_10_BAND ->
-                "10-Band Android DSP active (Stereo processing)"
+                "10-Band Android DSP active ($channelLabel)"
             eqBackend == EqBackendKind.LEGACY_EQUALIZER ->
-                "$bandCount-Band Hardware Equalizer detected (Stereo processing)"
+                "$bandCount-Band Hardware Equalizer detected ($channelLabel)"
             bassSupported || virtSupported || loudnessSupported ->
                 "Limited Android AudioFX detected on this head unit"
             else ->
@@ -377,7 +404,9 @@ class AndroidAudioEffectEngine(private val context: Context) {
             supportsReverb = reverbSupported,
             supportsLoudnessEnhancer = loudnessSupported,
             supportsVisualizer = visualizerSupported,
-            isStereoProcessingOnly = true,
+            isStereoProcessingOnly = isStereoOnly,
+            outputChannelCount = outputChannelCount,
+            supportsFader = supportsFader,
             globalSessionPermitted = globalPermitted,
             statusDetail = statusSummary
         )
@@ -402,6 +431,16 @@ class AndroidAudioEffectEngine(private val context: Context) {
             .getOrDefault(AudioManager.MODE_NORMAL)
         val playing = isPlaybackActive()
         val conflict = AudioConflictDetector.evaluateConflict(audioMode, effectivePkg)
+        val (activePlaybackSource, routingEntries) = PlaybackSourceClassifier.classifySources(
+            activePackage = effectivePkg,
+            selfPackage = context.packageName,
+            isNativeMusicPlaying = isNativeMusicPlaying,
+            nativeMusicOrigin = nativeMusicOrigin,
+            isBluetoothAudioConnected = isBluetoothAudioConnected,
+            capabilities = caps,
+            conflictReason = conflict,
+            hasExternalSession = externalAudioSessionId > 0
+        )
 
         // If there is a conflict (phone call, Android Auto, Apple CarPlay, Radio), immediately release effects
         if (conflict != AudioConflictReason.NONE) {
@@ -416,7 +455,9 @@ class AndroidAudioEffectEngine(private val context: Context) {
                 antiClippingReductionDb = 0f,
                 visualizerStatus = VisualizerStatus.INACTIVE,
                 spectrumBars = List(EqualizerUiState.SPECTRUM_BAR_COUNT) { 0f },
-                spectrumPeaks = List(EqualizerUiState.SPECTRUM_BAR_COUNT) { 0f }
+                spectrumPeaks = List(EqualizerUiState.SPECTRUM_BAR_COUNT) { 0f },
+                activePlaybackSource = activePlaybackSource,
+                sourceRoutingEntries = routingEntries
             )
             return
         }
@@ -448,7 +489,9 @@ class AndroidAudioEffectEngine(private val context: Context) {
                 activeSourcePackage = effectivePkg,
                 conflictReason = reason,
                 isAudioPlaying = playing,
-                antiClippingReductionDb = 0f
+                antiClippingReductionDb = 0f,
+                activePlaybackSource = activePlaybackSource,
+                sourceRoutingEntries = routingEntries
             )
             return
         }
@@ -484,7 +527,9 @@ class AndroidAudioEffectEngine(private val context: Context) {
             activeSourcePackage = effectivePkg,
             conflictReason = finalConflict,
             isAudioPlaying = playing,
-            antiClippingReductionDb = antiClipDb
+            antiClippingReductionDb = antiClipDb,
+            activePlaybackSource = activePlaybackSource,
+            sourceRoutingEntries = routingEntries
         )
     }
 
@@ -494,7 +539,9 @@ class AndroidAudioEffectEngine(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             caps.eqBackend == EqBackendKind.DYNAMICS_PROCESSING_10_BAND
         ) {
-            dynamicsProcessing = createDynamicsProcessingSafely(sessionId)
+            val targetChannels = if (caps.supportsFader) 4 else 2
+            dynamicsProcessing = createDynamicsProcessingSafely(sessionId, targetChannels)
+                ?: if (targetChannels > 2) createDynamicsProcessingSafely(sessionId, 2) else null
         }
 
         if (dynamicsProcessing == null &&
@@ -535,7 +582,7 @@ class AndroidAudioEffectEngine(private val context: Context) {
             bassBoostStrength = safeBassStrength
         )
 
-        // 1. Apply 10-band DynamicsProcessing (EQ + Stereo Balance + Anti-Clipping Limiter) on Android 9+
+        // 1. Apply 10-band DynamicsProcessing (EQ + Stereo/4-ch Balance & Fade + Anti-Clipping Limiter) on Android 9+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val dp = dynamicsProcessing as? DynamicsProcessing
             if (dp != null) {
@@ -544,6 +591,8 @@ class AndroidAudioEffectEngine(private val context: Context) {
                     tenBandDb = compositeTenBand,
                     antiClipPreGainDb = antiClipPreGainDb,
                     balance = config.balance,
+                    fader = config.fader,
+                    supportsFader = caps.supportsFader,
                     enabled = config.masterEnabled
                 )
             }
@@ -629,11 +678,14 @@ class AndroidAudioEffectEngine(private val context: Context) {
     }
 
     @RequiresApi(Build.VERSION_CODES.P)
-    private fun createDynamicsProcessingSafely(sessionId: Int): DynamicsProcessing? {
+    private fun createDynamicsProcessingSafely(
+        sessionId: Int,
+        channelCount: Int = 2
+    ): DynamicsProcessing? {
         return try {
             val builder = DynamicsProcessing.Config.Builder(
                 DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                2, // Stereo Left & Right channels
+                channelCount.coerceIn(2, 4),
                 true, 10, // Pre-EQ: 10 bands
                 false, 0, // MBC disabled to keep latency & CPU low on Android 9 head units
                 false, 0, // Post-EQ not needed
@@ -642,7 +694,7 @@ class AndroidAudioEffectEngine(private val context: Context) {
             val dpConfig = builder.build()
             DynamicsProcessing(0, sessionId, dpConfig)
         } catch (t: Throwable) {
-            Log.w(TAG, "DynamicsProcessing unavailable on session $sessionId: ${t.message}")
+            Log.w(TAG, "DynamicsProcessing (${channelCount}ch) unavailable on session $sessionId: ${t.message}")
             null
         }
     }
@@ -653,17 +705,29 @@ class AndroidAudioEffectEngine(private val context: Context) {
         tenBandDb: List<Float>,
         antiClipPreGainDb: Float,
         balance: Float,
+        fader: Float,
+        supportsFader: Boolean,
         enabled: Boolean
     ) {
         runCatching {
-            val (leftBalDb, rightBalDb) = EqualizerDspMath.computeStereoBalanceAttenuationDb(balance)
             val cutoffFreqs = floatArrayOf(
                 45f, 90f, 180f, 355f, 710f, 1400f, 2800f, 5600f, 11200f, 20000f
             )
 
-            // Apply stereo per-channel gain (anti-clipping pre-gain + balance)
-            dp.setInputGainbyChannel(0, antiClipPreGainDb + leftBalDb)
-            dp.setInputGainbyChannel(1, antiClipPreGainDb + rightBalDb)
+            // Apply per-channel gain (anti-clipping pre-gain + L/R balance + Front/Rear fade on 4ch)
+            val channelsToConfigure = if (supportsFader) 4 else 2
+            if (channelsToConfigure >= 4) {
+                val fourChAtten = EqualizerDspMath.computeFourChannelAttenuationDb(balance, fader)
+                for (ch in 0 until 4) {
+                    runCatching {
+                        dp.setInputGainbyChannel(ch, antiClipPreGainDb + fourChAtten[ch])
+                    }
+                }
+            } else {
+                val (leftBalDb, rightBalDb) = EqualizerDspMath.computeStereoBalanceAttenuationDb(balance)
+                dp.setInputGainbyChannel(0, antiClipPreGainDb + leftBalDb)
+                dp.setInputGainbyChannel(1, antiClipPreGainDb + rightBalDb)
+            }
 
             // Apply 10-band graphic EQ curve
             val eq = DynamicsProcessing.Eq(true, enabled, 10)

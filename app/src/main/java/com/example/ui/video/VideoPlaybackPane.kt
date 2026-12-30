@@ -30,24 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.GpsFixed
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Usb
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -397,7 +381,7 @@ fun VideoPlaybackPane(
                             .testTag("video_player_back_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
                             contentDescription = stringResource(R.string.cd_back),
                             tint = Color.White,
                             modifier = Modifier.size(24.dp)
@@ -419,7 +403,7 @@ fun VideoPlaybackPane(
                         ) {
                             if (video.origin == VideoSourceOrigin.USB_DRIVE) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Usb,
+                                    imageVector = AutoDeckKiaVehicleMediaGlyphs.usb(),
                                     contentDescription = null,
                                     tint = palette.accent,
                                     modifier = Modifier.size(14.dp)
@@ -455,7 +439,7 @@ fun VideoPlaybackPane(
                             .testTag("video_aspect_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.AspectRatio,
+                            imageVector = AutoDeckKiaNavGlyphs.expand(),
                             contentDescription = stringResource(R.string.video_cd_aspect_ratio),
                             tint = Color.White,
                             modifier = Modifier.size(22.dp)
@@ -476,9 +460,9 @@ fun VideoPlaybackPane(
                     ) {
                         Icon(
                             imageVector = if (isFullscreen) {
-                                Icons.Rounded.FullscreenExit
+                                AutoDeckKiaNavGlyphs.expand()
                             } else {
-                                Icons.Rounded.Fullscreen
+                                AutoDeckKiaNavGlyphs.expand()
                             },
                             contentDescription = stringResource(R.string.video_cd_fullscreen),
                             tint = Color.White,
@@ -504,7 +488,7 @@ fun VideoPlaybackPane(
                             testTag = "video_prev_button"
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.SkipPrevious,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.skipPrevious(),
                                 contentDescription = stringResource(R.string.video_cd_previous),
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp)
@@ -524,7 +508,7 @@ fun VideoPlaybackPane(
                         testTag = "video_rewind_10_button"
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Replay10,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.fastRewind(),
                             contentDescription = stringResource(R.string.video_cd_rewind_10),
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
@@ -560,7 +544,7 @@ fun VideoPlaybackPane(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            imageVector = if (isPlaying) AutoDeckKiaVehicleMediaGlyphs.pause() else AutoDeckKiaVehicleMediaGlyphs.play(),
                             contentDescription = stringResource(R.string.cd_play_pause),
                             tint = palette.onAccent,
                             modifier = Modifier.size(42.dp)
@@ -580,7 +564,7 @@ fun VideoPlaybackPane(
                         testTag = "video_forward_10_button"
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Forward10,
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.fastForward(),
                             contentDescription = stringResource(R.string.video_cd_forward_10),
                             tint = Color.White,
                             modifier = Modifier.size(30.dp)
@@ -598,7 +582,7 @@ fun VideoPlaybackPane(
                             testTag = "video_next_button"
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.SkipNext,
+                                imageVector = AutoDeckKiaVehicleMediaGlyphs.skipNext(),
                                 contentDescription = stringResource(R.string.video_cd_next),
                                 tint = Color.White,
                                 modifier = Modifier.size(30.dp)
@@ -689,9 +673,9 @@ fun VideoPlaybackPane(
                             ) {
                                 Icon(
                                     imageVector = if (volumeState.isMuted || volumeState.volumePercent == 0) {
-                                        Icons.AutoMirrored.Rounded.VolumeOff
+                                        AutoDeckKiaVehicleMediaGlyphs.volume(muted = true)
                                     } else {
-                                        Icons.AutoMirrored.Rounded.VolumeUp
+                                        AutoDeckKiaVehicleMediaGlyphs.volume(muted = false)
                                     },
                                     contentDescription = stringResource(R.string.cd_volume_mute),
                                     tint = Color.White,
@@ -826,7 +810,7 @@ private fun DrivingMotionBlockedOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DirectionsCar,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.car(),
                         contentDescription = null,
                         tint = Color(0xFFFF6E6E),
                         modifier = Modifier.size(36.dp)
@@ -907,7 +891,7 @@ private fun ParkedConfirmationOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Shield,
+                        imageVector = AutoDeckKiaNavGlyphs.shield(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(32.dp)
@@ -958,7 +942,7 @@ private fun ParkedConfirmationOverlay(
                                 .testTag("video_enable_gps_guard_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.GpsFixed,
+                                imageVector = AutoDeckKiaNavGlyphs.locationPin(),
                                 contentDescription = null,
                                 tint = palette.accent,
                                 modifier = Modifier.size(18.dp)
@@ -1021,7 +1005,7 @@ private fun PlaybackErrorOverlay(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Icon(
-                    imageVector = if (error.isStorageRemoved) Icons.Rounded.Usb else Icons.Rounded.ErrorOutline,
+                    imageVector = if (error.isStorageRemoved) AutoDeckKiaVehicleMediaGlyphs.usb() else AutoDeckKiaNavGlyphs.warning(),
                     contentDescription = null,
                     tint = Color(0xFFFFB74D),
                     modifier = Modifier.size(48.dp)

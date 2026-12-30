@@ -19,18 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Videocam
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -84,12 +74,12 @@ private data class FallbackPreviewGlyph(
 )
 
 private val FALLBACK_PREVIEW_GLYPHS = listOf(
-    FallbackPreviewGlyph("Maps", Icons.Rounded.Map, Color(0xFF42A5F5)),
-    FallbackPreviewGlyph("Music", Icons.Rounded.MusicNote, Color(0xFFAB47BC)),
-    FallbackPreviewGlyph("Phone", Icons.Rounded.Call, Color(0xFF4CAF50)),
-    FallbackPreviewGlyph("Radio", Icons.Rounded.Radio, Color(0xFFFFA726)),
-    FallbackPreviewGlyph("Video", Icons.Rounded.Videocam, Color(0xFFEF5350)),
-    FallbackPreviewGlyph("Settings", Icons.Rounded.Settings, Color(0xFF78909C))
+    FallbackPreviewGlyph("Maps", AutoDeckKiaNavGlyphs.map(), Color(0xFF42A5F5)),
+    FallbackPreviewGlyph("Music", AutoDeckKiaVehicleMediaGlyphs.musicNote(), Color(0xFFAB47BC)),
+    FallbackPreviewGlyph("Phone", AutoDeckKiaVehicleMediaGlyphs.phone(), Color(0xFF4CAF50)),
+    FallbackPreviewGlyph("Radio", AutoDeckKiaVehicleMediaGlyphs.radio(), Color(0xFFFFA726)),
+    FallbackPreviewGlyph("Video", AutoDeckKiaVehicleMediaGlyphs.video(), Color(0xFFEF5350)),
+    FallbackPreviewGlyph("Settings", AutoDeckKiaNavGlyphs.settings(), Color(0xFF78909C))
 )
 
 /**
@@ -155,7 +145,7 @@ fun IconPackSettingsSection(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.GridView,
+                        imageVector = AutoDeckKiaNavGlyphs.gridApps(),
                         contentDescription = null,
                         tint = palette.accent,
                         modifier = Modifier.size(22.dp)
@@ -198,7 +188,7 @@ fun IconPackSettingsSection(
                     modifier = Modifier.testTag("icon_pack_restore_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Restore,
+                        imageVector = AutoDeckKiaNavGlyphs.restore(),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -233,7 +223,7 @@ fun IconPackSettingsSection(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                imageVector = AutoDeckKiaNavGlyphs.sparkles(),
                                 contentDescription = null,
                                 tint = palette.accent,
                                 modifier = Modifier.size(18.dp)
@@ -338,7 +328,7 @@ fun IconPackSettingsSection(
                             leadingIcon = if (selected) {
                                 {
                                     Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                        imageVector = AutoDeckKiaNavGlyphs.check(),
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -397,7 +387,7 @@ fun IconPackSettingsSection(
                             leadingIcon = if (selected && shapeSupported) {
                                 {
                                     Icon(
-                                        imageVector = Icons.Rounded.Check,
+                                        imageVector = AutoDeckKiaNavGlyphs.check(),
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -545,7 +535,7 @@ private fun IconPackPreviewCard(
             }
             if (isSelected) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = AutoDeckKiaNavGlyphs.checkCircle(filled = true),
                     contentDescription = stringResource(R.string.theme_badge_active),
                     tint = palette.accent,
                     modifier = Modifier.size(16.dp)
@@ -900,7 +890,7 @@ private fun IconPackPreviewDialog(
                             .minimumInteractiveComponentSize()
                             .testTag("icon_pack_preview_apply_button")
                     ) {
-                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(AutoDeckKiaNavGlyphs.check(), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.theme_action_apply))
                     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,24 +20,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.BluetoothAudio
-import androidx.compose.material.icons.rounded.BluetoothDisabled
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.PhoneIphone
-import androidx.compose.material.icons.rounded.Usb
+import com.example.ui.icons.AutoDeckKiaNavGlyphs
+import com.example.ui.icons.AutoDeckKiaVehicleMediaGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +57,7 @@ import com.example.connectivity.BluetoothConnectivityState
 import com.example.media.ExternalAudioSourceType
 import com.example.media.MediaSessionBridge
 import com.example.media.MediaUiState
+import com.example.music.MusicSourceOrigin
 import com.example.music.UsbMusicUiState
 import com.example.system.LocalUiSoundFeedback
 import com.example.system.SystemStatusState
@@ -65,12 +67,14 @@ import com.example.ui.theme.LocalAutoDeckTheme
 import com.example.ui.theme.ThemeDecorativeBackground
 
 /**
- * AutoDeck 2.0 OEM Music Source Selection Screen.
+ * AutoDeck 2.0 Universal Media Centre.
  *
- * Presents exactly TWO large vertical portrait cards matching AutoDeck's signature Page 1
- * vertical card language so both USB Music and Bluetooth Music coexist harmoniously:
- *  - USB / Pendrive  -> Native USB Music Player (with Emulator Demo Music Library when on emulator)
- *  - Bluetooth       -> Native Bluetooth A2DP / Android Auto / Apple CarPlay Music Player
+ * Presents FOUR vertical portrait source cards matching AutoDeck's signature Page 1
+ * vertical card language so all offline and wireless media sources live in one central hub:
+ *  - USB / Pendrive  -> Native USB Music Player
+ *  - Bluetooth       -> Native Bluetooth A2DP / Android Auto / Apple CarPlay Audio
+ *  - Local Device    -> Native Local Storage Music inside AutoDeck Music Player
+ *  - Video Player    -> Native Offline USB / Internal Video Player
  */
 @Composable
 fun MusicSourceSelectionScreen(
@@ -80,21 +84,40 @@ fun MusicSourceSelectionScreen(
     externalMediaState: MediaUiState,
     onSelectUsb: () -> Unit,
     onSelectBluetooth: () -> Unit,
+    onSelectLocalDevice: () -> Unit = onSelectUsb,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectVideo: () -> Unit = {},
+    videoCount: Int = 0,
+    usbVideoConnected: Boolean = false,
+    mediaErrorNotice: String? = null,
+    onOpenMediaLibrary: (() -> Unit)? = null,
+    onOpenVisualizer: (() -> Unit)? = null,
+    onOpenAmbientStudio: (() -> Unit)? = null,
+    onOpenLiquidGlassMedia: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
     val playUiClick = LocalUiSoundFeedback.current
+    var dismissedPlaybackError by remember(usbMusicState.playback.playbackError, mediaErrorNotice) {
+        mutableStateOf(false)
+    }
 
     BackHandler(onBack = onBack)
 
     // --- Smart Real-Time Source Detection (USB / Pendrive) ---
     val removableDrives = usbMusicState.detectedVolumes.filter { it.isRemovableUsb && it.isMounted }
-    val activeUsbRoots = usbMusicState.storageRoots.filter { it.isAvailable }
-    val usbNowPlaying = usbMusicState.playback.currentTrack
+    val activeUsbRoots = usbMusicState.storageRoots.filter {
+        it.isAvailable && it.origin == MusicSourceOrigin.USB_DRIVE
+    }
+    val usbNowPlaying = usbMusicState.playback.currentTrack?.takeIf {
+        it.origin == MusicSourceOrigin.USB_DRIVE || it.isDemoTrack
+    }
 
     val usbConnected = removableDrives.isNotEmpty() || activeUsbRoots.isNotEmpty()
     val usbDemoActive = usbMusicState.isDemoModeActive
+    val usbTrackCount = usbMusicState.allTracks.count {
+        it.origin == MusicSourceOrigin.USB_DRIVE || it.isDemoTrack
+    }
     val usbStatusPillText = when {
         removableDrives.size > 1 -> stringResource(
             R.string.music_source_status_usb_multi,
@@ -105,9 +128,9 @@ fun MusicSourceSelectionScreen(
             removableDrives.first().label
         )
         usbDemoActive -> stringResource(R.string.music_source_status_usb_demo_active)
-        usbMusicState.allTracks.isNotEmpty() -> stringResource(
+        usbTrackCount > 0 -> stringResource(
             R.string.music_source_status_usb_library,
-            usbMusicState.allTracks.size
+            usbTrackCount
         )
         else -> stringResource(R.string.music_source_status_usb_not_connected)
     }
@@ -160,14 +183,10 @@ fun MusicSourceSelectionScreen(
         ExternalAudioSourceType.NONE -> palette.textSecondary
     }
     val btIcon: ImageVector = when (externalSourceType) {
-        ExternalAudioSourceType.ANDROID_AUTO -> Icons.Rounded.DirectionsCar
-        ExternalAudioSourceType.APPLE_CARPLAY -> Icons.Rounded.PhoneIphone
-        ExternalAudioSourceType.BLUETOOTH_AUDIO -> Icons.Rounded.BluetoothAudio
-        ExternalAudioSourceType.NONE -> if (!btState.isEnabled && btState.isSupported) {
-            Icons.Rounded.BluetoothDisabled
-        } else {
-            Icons.Rounded.BluetoothAudio
-        }
+        ExternalAudioSourceType.ANDROID_AUTO -> AutoDeckKiaVehicleMediaGlyphs.car(filled = true)
+        ExternalAudioSourceType.APPLE_CARPLAY -> AutoDeckKiaVehicleMediaGlyphs.smartphone(filled = true)
+        ExternalAudioSourceType.BLUETOOTH_AUDIO -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = true)
+        ExternalAudioSourceType.NONE -> AutoDeckKiaVehicleMediaGlyphs.bluetooth(connected = false)
     }
     val btDetailText = when {
         btHasActiveConnection && externalMediaState.isActiveSession && externalMediaState.hasTrackMetadata -> {
@@ -183,6 +202,49 @@ fun MusicSourceSelectionScreen(
         else -> stringResource(R.string.music_source_bt_desc_empty)
     }
     val isBtPlayingNow = btHasActiveConnection && externalMediaState.isActiveSession && externalMediaState.isPlaying
+
+    // --- Smart Real-Time Source Detection (Local Device Storage) ---
+    val localTracksCount = usbMusicState.localTrackCount
+    val localNowPlaying = usbMusicState.playback.currentTrack?.takeIf {
+        it.origin == MusicSourceOrigin.INTERNAL_STORAGE || it.origin == MusicSourceOrigin.SINGLE_FILE
+    }
+    val localStatusPillText = if (localTracksCount > 0) {
+        stringResource(R.string.music_source_status_local_songs, localTracksCount)
+    } else {
+        stringResource(R.string.music_source_status_local_ready)
+    }
+    val localStatusAccent = if (localTracksCount > 0) Color(0xFF4CD97B) else palette.accent
+    val localDetailText = if (localNowPlaying != null) {
+        val artistPart = localNowPlaying.artist.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""
+        "${localNowPlaying.title}$artistPart"
+    } else {
+        stringResource(R.string.music_source_local_desc)
+    }
+    val isLocalPlayingNow = localNowPlaying != null && usbMusicState.playback.isPlaying
+
+    // --- Smart Real-Time Source Detection (Video Player) ---
+    val videoStatusPillText = when {
+        usbVideoConnected && videoCount > 0 -> stringResource(R.string.music_source_status_video_usb, videoCount)
+        videoCount > 0 -> stringResource(R.string.music_source_status_video_ready, videoCount)
+        usbConnected -> stringResource(R.string.music_source_status_video_usb_ready, removableDrives.firstOrNull()?.label ?: "USB")
+        else -> stringResource(R.string.music_source_status_video_empty)
+    }
+    val videoStatusAccent = if (videoCount > 0 || usbVideoConnected) Color(0xFF4CD97B) else palette.accent
+    val videoDetailText = if (usbConnected || usbVideoConnected) {
+        stringResource(R.string.music_source_video_desc_usb)
+    } else {
+        stringResource(R.string.music_source_video_desc)
+    }
+
+    val usbPlaybackErrorText = usbMusicState.playback.playbackError?.let { err ->
+        listOf(err.title, err.detail).filter { it.isNotBlank() }.joinToString(": ")
+    }
+    val activeErrorBanner = if (!dismissedPlaybackError) {
+        mediaErrorNotice?.takeIf { it.isNotBlank() }
+            ?: usbPlaybackErrorText?.takeIf { it.isNotBlank() }
+    } else {
+        null
+    }
 
     Box(
         modifier = modifier
@@ -201,74 +263,275 @@ fun MusicSourceSelectionScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .displayCutoutPadding()
         ) {
-            // Top OEM Header matching AutoDeck 2.0 sub-screens
             MusicSourceHeaderBar(
                 systemStatus = systemStatus,
                 onBack = {
                     playUiClick()
                     onBack()
+                },
+                onOpenMediaLibrary = onOpenMediaLibrary?.let { cb ->
+                    {
+                        playUiClick()
+                        cb()
+                    }
+                },
+                onOpenVisualizer = onOpenVisualizer?.let { cb ->
+                    {
+                        playUiClick()
+                        cb()
+                    }
+                },
+                onOpenAmbientStudio = onOpenAmbientStudio?.let { cb ->
+                    {
+                        playUiClick()
+                        cb()
+                    }
+                },
+                onOpenLiquidGlassMedia = onOpenLiquidGlassMedia?.let { cb ->
+                    {
+                        playUiClick()
+                        cb()
+                    }
                 }
             )
 
             OemHorizontalAccentDivider()
 
-            // Main Centered Stage: Exactly TWO Large Vertical Portrait Cards
+            if (activeErrorBanner != null) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.errorCoral.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, palette.errorCoral.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 8.dp)
+                        .testTag("media_hub_error_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaNavGlyphs.warning(),
+                            contentDescription = null,
+                            tint = palette.errorCoral,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = activeErrorBanner,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        TextButton(
+                            onClick = { dismissedPlaybackError = true },
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Text("Dismiss", color = palette.errorCoral)
+                        }
+                    }
+                }
+            }
+
+            // Main Centered Stage: Four Vertical Portrait Cards (USB | Bluetooth | Local Device | Video Player)
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 28.dp, vertical = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val cardGap = if (maxWidth < 680.dp) 18.dp else 28.dp
-                // Enforce strict vertical portrait card proportions (height > width) matching Page 1 cards
-                val cardHeight = maxHeight.coerceIn(280.dp, 500.dp)
-                val maxPairCardWidth = ((maxWidth - cardGap) / 2f).coerceAtLeast(150.dp)
-                val idealPortraitWidth = (cardHeight * 0.72f).coerceIn(190.dp, 340.dp)
-                val cardWidth = minOf(idealPortraitWidth, maxPairCardWidth)
-                val isCompactCard = cardHeight < 360.dp || cardWidth < 230.dp
+                val isWide = maxWidth >= 760.dp
+                if (isWide) {
+                    val cardGap = 16.dp
+                    val cardHeight = maxHeight.coerceAtMost(470.dp).coerceAtLeast(180.dp)
+                        .coerceAtMost(maxHeight)
+                    val maxQuadWidth = ((maxWidth - cardGap * 3) / 4f).coerceAtLeast(150.dp)
+                    val idealPortraitWidth = (cardHeight * 0.62f).coerceIn(170.dp, 285.dp)
+                    val cardWidth = minOf(idealPortraitWidth, maxQuadWidth, cardHeight * 0.85f)
+                    val isCompactCard = cardHeight < 360.dp || cardWidth < 225.dp
 
-                Row(
-                    modifier = Modifier.testTag("music_source_cards_row"),
-                    horizontalArrangement = Arrangement.spacedBy(cardGap),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // VERTICAL CARD 1: USB / Pendrive
-                    VerticalMusicSourceCard(
-                        title = stringResource(R.string.music_source_usb_title),
-                        statusText = usbStatusPillText,
-                        statusColor = usbStatusAccent,
-                        detailText = usbDetailText,
-                        ctaLabel = stringResource(R.string.music_source_usb_cta),
-                        icon = Icons.Rounded.Usb,
-                        isHighlighted = usbConnected || usbDemoActive,
-                        isPlayingNow = isUsbPlayingNow,
-                        cardWidth = cardWidth,
-                        cardHeight = cardHeight,
-                        isCompact = isCompactCard,
-                        cardTag = "music_source_card_usb",
-                        statusTag = "music_source_usb_status",
-                        onClick = onSelectUsb
-                    )
+                    Row(
+                        modifier = Modifier.testTag("music_source_cards_row"),
+                        horizontalArrangement = Arrangement.spacedBy(cardGap),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        VerticalMusicSourceCard(
+                            title = stringResource(R.string.music_source_usb_title),
+                            statusText = usbStatusPillText,
+                            statusColor = usbStatusAccent,
+                            detailText = usbDetailText,
+                            ctaLabel = stringResource(R.string.music_source_usb_cta),
+                            icon = AutoDeckKiaVehicleMediaGlyphs.usb(),
+                            isHighlighted = usbConnected || usbDemoActive,
+                            isPlayingNow = isUsbPlayingNow,
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight,
+                            isCompact = isCompactCard,
+                            cardTag = "music_source_card_usb",
+                            statusTag = "music_source_usb_status",
+                            onClick = {
+                                playUiClick()
+                                onSelectUsb()
+                            }
+                        )
 
-                    // VERTICAL CARD 2: Bluetooth
-                    VerticalMusicSourceCard(
-                        title = stringResource(R.string.music_source_bluetooth_title),
-                        statusText = btStatusPillText,
-                        statusColor = btStatusAccent,
-                        detailText = btDetailText,
-                        ctaLabel = stringResource(R.string.music_source_bt_cta),
-                        icon = btIcon,
-                        isHighlighted = btHasActiveConnection,
-                        isPlayingNow = isBtPlayingNow,
-                        cardWidth = cardWidth,
-                        cardHeight = cardHeight,
-                        isCompact = isCompactCard,
-                        cardTag = "music_source_card_bluetooth",
-                        statusTag = "music_source_bluetooth_status",
-                        onClick = onSelectBluetooth
-                    )
+                        VerticalMusicSourceCard(
+                            title = stringResource(R.string.music_source_bluetooth_title),
+                            statusText = btStatusPillText,
+                            statusColor = btStatusAccent,
+                            detailText = btDetailText,
+                            ctaLabel = stringResource(R.string.music_source_bt_cta),
+                            icon = btIcon,
+                            isHighlighted = btHasActiveConnection,
+                            isPlayingNow = isBtPlayingNow,
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight,
+                            isCompact = isCompactCard,
+                            cardTag = "music_source_card_bluetooth",
+                            statusTag = "music_source_bluetooth_status",
+                            onClick = {
+                                playUiClick()
+                                onSelectBluetooth()
+                            }
+                        )
+
+                        VerticalMusicSourceCard(
+                            title = stringResource(R.string.music_source_local_title),
+                            statusText = localStatusPillText,
+                            statusColor = localStatusAccent,
+                            detailText = localDetailText,
+                            ctaLabel = stringResource(R.string.music_source_local_cta),
+                            icon = AutoDeckKiaVehicleMediaGlyphs.smartphone(),
+                            isHighlighted = localTracksCount > 0 || isLocalPlayingNow,
+                            isPlayingNow = isLocalPlayingNow,
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight,
+                            isCompact = isCompactCard,
+                            cardTag = "music_source_card_local",
+                            statusTag = "music_source_local_status",
+                            onClick = {
+                                playUiClick()
+                                onSelectLocalDevice()
+                            }
+                        )
+
+                        VerticalMusicSourceCard(
+                            title = stringResource(R.string.music_source_video_title),
+                            statusText = videoStatusPillText,
+                            statusColor = videoStatusAccent,
+                            detailText = videoDetailText,
+                            ctaLabel = stringResource(R.string.music_source_video_cta),
+                            icon = AutoDeckKiaVehicleMediaGlyphs.video(),
+                            isHighlighted = videoCount > 0 || usbVideoConnected,
+                            isPlayingNow = false,
+                            cardWidth = cardWidth,
+                            cardHeight = cardHeight,
+                            isCompact = isCompactCard,
+                            cardTag = "music_source_card_video",
+                            statusTag = "music_source_video_status",
+                            onClick = {
+                                playUiClick()
+                                onSelectVideo()
+                            }
+                        )
+                    }
+                } else {
+                    val cardGap = 10.dp
+                    val halfHeight = ((maxHeight - cardGap) / 2f).coerceAtLeast(120.dp)
+                    val rowHeight = halfHeight.coerceAtMost(280.dp)
+                    val cardWidth = ((maxWidth - cardGap) / 2f).coerceAtMost(rowHeight * 0.85f)
+                    Column(
+                        modifier = Modifier.testTag("music_source_cards_row"),
+                        verticalArrangement = Arrangement.spacedBy(cardGap),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(cardGap)) {
+                            VerticalMusicSourceCard(
+                                title = stringResource(R.string.music_source_usb_title),
+                                statusText = usbStatusPillText,
+                                statusColor = usbStatusAccent,
+                                detailText = usbDetailText,
+                                ctaLabel = stringResource(R.string.music_source_usb_cta),
+                                icon = AutoDeckKiaVehicleMediaGlyphs.usb(),
+                                isHighlighted = usbConnected || usbDemoActive,
+                                isPlayingNow = isUsbPlayingNow,
+                                cardWidth = cardWidth,
+                                cardHeight = rowHeight,
+                                isCompact = true,
+                                cardTag = "music_source_card_usb",
+                                statusTag = "music_source_usb_status",
+                                onClick = {
+                                    playUiClick()
+                                    onSelectUsb()
+                                }
+                            )
+                            VerticalMusicSourceCard(
+                                title = stringResource(R.string.music_source_bluetooth_title),
+                                statusText = btStatusPillText,
+                                statusColor = btStatusAccent,
+                                detailText = btDetailText,
+                                ctaLabel = stringResource(R.string.music_source_bt_cta),
+                                icon = btIcon,
+                                isHighlighted = btHasActiveConnection,
+                                isPlayingNow = isBtPlayingNow,
+                                cardWidth = cardWidth,
+                                cardHeight = rowHeight,
+                                isCompact = true,
+                                cardTag = "music_source_card_bluetooth",
+                                statusTag = "music_source_bluetooth_status",
+                                onClick = {
+                                    playUiClick()
+                                    onSelectBluetooth()
+                                }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(cardGap)) {
+                            VerticalMusicSourceCard(
+                                title = stringResource(R.string.music_source_local_title),
+                                statusText = localStatusPillText,
+                                statusColor = localStatusAccent,
+                                detailText = localDetailText,
+                                ctaLabel = stringResource(R.string.music_source_local_cta),
+                                icon = AutoDeckKiaVehicleMediaGlyphs.smartphone(),
+                                isHighlighted = localTracksCount > 0 || isLocalPlayingNow,
+                                isPlayingNow = isLocalPlayingNow,
+                                cardWidth = cardWidth,
+                                cardHeight = rowHeight,
+                                isCompact = true,
+                                cardTag = "music_source_card_local",
+                                statusTag = "music_source_local_status",
+                                onClick = {
+                                    playUiClick()
+                                    onSelectLocalDevice()
+                                }
+                            )
+                            VerticalMusicSourceCard(
+                                title = stringResource(R.string.music_source_video_title),
+                                statusText = videoStatusPillText,
+                                statusColor = videoStatusAccent,
+                                detailText = videoDetailText,
+                                ctaLabel = stringResource(R.string.music_source_video_cta),
+                                icon = AutoDeckKiaVehicleMediaGlyphs.video(),
+                                isHighlighted = videoCount > 0 || usbVideoConnected,
+                                isPlayingNow = false,
+                                cardWidth = cardWidth,
+                                cardHeight = rowHeight,
+                                isCompact = true,
+                                cardTag = "music_source_card_video",
+                                statusTag = "music_source_video_status",
+                                onClick = {
+                                    playUiClick()
+                                    onSelectVideo()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -278,88 +541,287 @@ fun MusicSourceSelectionScreen(
 @Composable
 private fun MusicSourceHeaderBar(
     systemStatus: SystemStatusState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenMediaLibrary: (() -> Unit)? = null,
+    onOpenVisualizer: (() -> Unit)? = null,
+    onOpenAmbientStudio: (() -> Unit)? = null,
+    onOpenLiquidGlassMedia: (() -> Unit)? = null
 ) {
     val palette = LocalAutoDeckTheme.current
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(48.dp)
-                    .minimumInteractiveComponentSize()
-                    .clip(CircleShape)
-                    .background(palette.buttonSurface.copy(alpha = 0.85f))
-                    .border(1.dp, palette.borderSubtle, CircleShape)
-                    .testTag("music_source_back_button")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = stringResource(R.string.cd_back),
-                    tint = palette.iconPrimary,
-                    modifier = Modifier.size(24.dp)
-                )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val useSingleRow = maxWidth >= 900.dp
+        val isTightDesktop = maxWidth < 1120.dp
+        val pillHPad = if (isTightDesktop) 10.dp else 12.dp
+        val pillGap = if (isTightDesktop) 8.dp else 10.dp
+
+        val actionButtons: @Composable () -> Unit = {
+            if (onOpenLiquidGlassMedia != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.accent,
+                    onClick = onOpenLiquidGlassMedia,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("music_source_liquid_glass_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = pillHPad, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
+                            contentDescription = stringResource(R.string.liquid_media_open_cta),
+                            tint = palette.onAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.liquid_media_short_label),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.onAccent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (onOpenVisualizer != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.accentContainer.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                    onClick = onOpenVisualizer,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("music_source_visualizer_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = pillHPad, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
+                            contentDescription = stringResource(R.string.cd_visualizer_button),
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.visualizer_short),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.accent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.accent.copy(alpha = 0.16f))
-                    .border(1.dp, palette.accent.copy(alpha = 0.40f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.LibraryMusic,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(22.dp)
-                )
+            if (onOpenAmbientStudio != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.buttonSurface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.45f)),
+                    onClick = onOpenAmbientStudio,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("music_source_ambient_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = pillHPad, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaVehicleMediaGlyphs.headphones(filled = true),
+                            contentDescription = stringResource(R.string.cd_ambient_sound_studio_button),
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.ambient_sound_studio_short),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.accent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            Column {
+            if (onOpenMediaLibrary != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.accentContainer,
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.55f)),
+                    onClick = onOpenMediaLibrary,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("music_source_library_manager_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = pillHPad, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = AutoDeckKiaNavGlyphs.layers(filled = true),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.media_lib_short),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.accent,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        val clockBlock: @Composable () -> Unit = {
+            Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = stringResource(R.string.music_source_screen_title),
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    text = systemStatus.formattedTime,
+                    style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.3.sp
+                        fontFeatureSettings = "tnum"
                     ),
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
-                    text = stringResource(R.string.music_source_screen_subtitle),
+                    text = systemStatus.formattedDate,
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
             }
         }
 
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                text = systemStatus.formattedTime,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.textPrimary
-            )
-            Text(
-                text = systemStatus.formattedDate,
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.textSecondary
-            )
+        val titleBlock: @Composable (Modifier) -> Unit = { titleModifier ->
+            Row(
+                modifier = titleModifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (isTightDesktop) 10.dp else 12.dp)
+            ) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(palette.buttonSurface.copy(alpha = 0.85f))
+                        .border(1.dp, palette.borderSubtle, CircleShape)
+                        .testTag("music_source_back_button")
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaNavGlyphs.arrowBack(),
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = palette.iconPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(if (isTightDesktop) 40.dp else 42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.accent.copy(alpha = 0.16f))
+                        .border(1.dp, palette.accent.copy(alpha = 0.40f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.musicNote(),
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.music_source_screen_title),
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontSize = if (isTightDesktop) 20.sp else 24.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp
+                        ),
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.music_source_screen_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        if (useSingleRow) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTightDesktop) 16.dp else 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                titleBlock(Modifier.weight(1f))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(pillGap)
+                ) {
+                    actionButtons()
+                    clockBlock()
+                }
+            }
+        } else {
+            val hasActions = onOpenLiquidGlassMedia != null ||
+                onOpenVisualizer != null ||
+                onOpenAmbientStudio != null ||
+                onOpenMediaLibrary != null
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    titleBlock(Modifier.weight(1f))
+                    clockBlock()
+                }
+                if (hasActions) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(pillGap)
+                    ) {
+                        actionButtons()
+                    }
+                }
+            }
         }
     }
 }
@@ -433,7 +895,7 @@ private fun VerticalMusicSourceCard(
             ) {
                 if (isPlayingNow) {
                     Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
+                        imageVector = AutoDeckKiaVehicleMediaGlyphs.equalizer(),
                         contentDescription = null,
                         tint = statusColor,
                         modifier = Modifier.size(14.dp)
@@ -550,11 +1012,13 @@ private fun VerticalMusicSourceCard(
                         fontWeight = FontWeight.SemiBold
                     ),
                     color = palette.accent,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = AutoDeckKiaNavGlyphs.chevronRight(),
                     contentDescription = null,
                     tint = palette.accent,
                     modifier = Modifier.size(18.dp)
